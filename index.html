@@ -260,6 +260,7 @@
         <span style="font-size:0.82rem; font-weight:800; color:#a7f3d0;">🔑 ルームID:</span>
         <span class="room-code-badge" id="display-room-code">----</span>
         <button type="button" id="btn-copy-room" style="padding:4px 10px; font-size:0.78rem;">📋 IDをコピー</button>
+        <button type="button" id="btn-copy-invite-url" class="primary" style="padding:4px 10px; font-size:0.78rem;">🔗 招待URLをコピー</button>
         <span id="online-role-label" style="font-size:0.8rem; font-weight:800; color:#fef08a;"></span>
       </div>
       <button type="button" id="btn-leave-room" class="danger" style="padding:4px 10px; font-size:0.78rem;">退出する</button>
@@ -1580,6 +1581,7 @@ function bindEvents() {
   $('btn-create-room').onclick = createOnlineRoom;
   $('btn-join-room').onclick = joinOnlineRoom;
   $('btn-copy-room').onclick = copyOnlineRoomCode;
+  $('btn-copy-invite-url').onclick = copyOnlineInviteUrl;
   $('btn-leave-room').onclick = leaveOnlineRoom;
 }
 
@@ -1663,21 +1665,29 @@ function initGame() {
 }
 
 /* =========================================================================
-   2人通信対戦エンジン（Firebase Realtime/Firestore リアルタイム同期）
+   2人通信対戦エンジン（Firebase Firestore リアルタイム同期）
    ========================================================================= */
+const CUSTOM_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDtvK7GAMXfGhZFJAXvGiEzxnUafjM058g",
+  authDomain: "yomen-game.firebaseapp.com",
+  projectId: "yomen-game",
+  storageBucket: "yomen-game.firebasestorage.app",
+  messagingSenderId: "923700483354",
+  appId: "1:923700483354:web:0dc60d5ba840344f27c8a3"
+};
+
 let onlineUnsubscribe = null;
 let onlineDb = null;
 let onlineAuth = null;
-let onlineAppId = 'yomen-online-v1';
+let onlineAppId = 'yomen-game-v1';
 
 async function ensureOnlineBackend() {
-  if (onlineDb && onlineAuth?.currentUser) return true;
+  if (onlineDb && onlineAuth?.currentUser) return { ok: true };
   try {
-    if (typeof __firebase_config === 'undefined') return false;
     const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
     const { getAuth, signInAnonymously, signInWithCustomToken } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
     const { getFirestore } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
-    const cfg = JSON.parse(__firebase_config);
+    const cfg = (typeof __firebase_config !== 'undefined') ? JSON.parse(__firebase_config) : CUSTOM_FIREBASE_CONFIG;
     if (typeof __app_id !== 'undefined') onlineAppId = __app_id;
     const app = getApps().length ? getApps()[0] : initializeApp(cfg);
     onlineAuth = getAuth(app);
@@ -1689,10 +1699,117 @@ async function ensureOnlineBackend() {
         await signInAnonymously(onlineAuth);
       }
     }
-    return true;
+    return { ok: true };
   } catch (e) {
     console.error('Online backend init error:', e);
-    return false;
+    if (e?.code === 'auth/operation-not-allowed' || e?.code === 'auth/admin-restricted-operation') {
+      return { ok: false, msg: '⚠️ Firebaseで「匿名認証」を有効にしてください（Authentication ＞ ログイン方法 ＞ 匿名）' };
+    }
+    return { ok: false, msg: `⚠️ 認証エラー: ${e?.code || e?.message || '接続失敗'}` };
+  }
+}
+
+function serializeBlocksForNet(blocks) {
+  return JSON.stringify(blocks.map(b => ({ id: b.id, name: b.name, shapeKey: b.shapeKey, colorClass: b.colorClass, label: b.label, voxels: b.voxels, x: b.x, y: b.y, z: b.z })));
+}
+function deserializeBlocksFromNet(jsonStr) {
+  try {
+    const arr = JSON.parse(jsonStr);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+async function getRoomDocRef(code) {
+  const { doc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  return doc(onlineDb, 'artifacts', onlineAppId, 'public', 'data', 'yomen_rooms', code);
+}
+
+async function createOnlineRoom() {
+  $('online-conn-status').textContent = '接続中...';
+  const authRes = await ensureOnlineBackend();
+  if (!authRes.ok) {
+    $('online-conn-status').textContent = authRes.msg;
+    return;
+  }
+  try {
+    const { setDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+
+    const ref = await getRoomDocRef(code);
+    const initialRoom = {
+      roomId: code,
+      matchSeq: 1,
+      hostUid: onlineAuth.currentUser.uid,
+      guestUid: null,
+      hostReady: false,
+      guestReady: false,
+      hostBlocksJson: '',
+      guestBlocksJson: '',
+      turn: 'HOST',
+      waitingConfirmBy: null,
+      hostMiss: 0,
+      guestMiss: 0,
+      winner: null,
+      winReason: '',
+      eventId: 1,
+      lastEventJson: JSON.stringify({ id: 1, type: 'CREATED', by: 'HOST' })
+    };
+    await setDoc(ref, initialRoom);
+    attachToRoom(code, 'HOST');
+  } catch (e) {
+    console.error('Create room error:', e);
+    if (e?.code === 'permission-denied') {
+      $('online-conn-status').textContent = '⚠️ Firestoreのルールが読み書き拒否になっています（テストモード等で許可してください）';
+    } else {
+      $('online-conn-status').textContent = `⚠️ ルーム作成エラー: ${e?.code || e?.message}`;
+    }
+  }
+}
+
+async function joinOnlineRoom() {
+  const code = ($('input-room-code').value || '').trim().toUpperCase();
+  if (code.length < 4) {
+    $('online-conn-status').textContent = '⚠️ 4桁のルームIDを入力してください';
+    return;
+  }
+  $('online-conn-status').textContent = 'ルーム検索中...';
+  const authRes = await ensureOnlineBackend();
+  if (!authRes.ok) {
+    $('online-conn-status').textContent = authRes.msg;
+    return;
+  }
+  try {
+    const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+    const ref = await getRoomDocRef(code);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      $('online-conn-status').textContent = `⚠️ ルーム「${code}」が見つかりません`;
+      return;
+    }
+    const data = snap.data();
+    const uid = onlineAuth.currentUser.uid;
+    let role = 'GUEST';
+    if (data.hostUid === uid) role = 'HOST';
+    else if (!data.guestUid || data.guestUid === uid) {
+      await updateDoc(ref, {
+        guestUid: uid,
+        eventId: (data.eventId || 1) + 1,
+        lastEventJson: JSON.stringify({ id: (data.eventId || 1) + 1, type: 'JOINED', by: 'GUEST' })
+      });
+    } else {
+      $('online-conn-status').textContent = '⚠️ このルームはすでに満員です';
+      return;
+    }
+    attachToRoom(code, role);
+  } catch (e) {
+    console.error('Join room error:', e);
+    if (e?.code === 'permission-denied') {
+      $('online-conn-status').textContent = '⚠️ Firestoreのルールが読み書き拒否になっています';
+    } else {
+      $('online-conn-status').textContent = `⚠️ 参加エラー: ${e?.code || e?.message}`;
+    }
   }
 }
 
@@ -2075,6 +2192,21 @@ function copyOnlineRoomCode() {
   setTimeout(() => { btn.textContent = '📋 IDをコピー'; }, 1500);
 }
 
+function copyOnlineInviteUrl() {
+  if (!gameState.roomId) return;
+  const baseUrl = window.location.href.split('?')[0].split('#')[0];
+  const inviteUrl = `${baseUrl}?room=${encodeURIComponent(gameState.roomId)}`;
+  const ta = document.createElement('textarea');
+  ta.value = inviteUrl;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  const btn = $('btn-copy-invite-url');
+  btn.textContent = '✅ 招待URLコピー完了';
+  setTimeout(() => { btn.textContent = '🔗 招待URLをコピー'; }, 1800);
+}
+
 function leaveOnlineRoom(silent = false) {
   if (onlineUnsubscribe) { onlineUnsubscribe(); onlineUnsubscribe = null; }
   gameState.roomId = null;
@@ -2084,8 +2216,20 @@ function leaveOnlineRoom(silent = false) {
   if (!silent) initGame();
 }
 
-if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => { bindEvents(); initGame(); });
-else { bindEvents(); initGame(); }
+function checkUrlInviteParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = (params.get('room') || '').trim().toUpperCase();
+    if (roomParam.length >= 4) {
+      switchGameMode('ONLINE');
+      $('input-room-code').value = roomParam;
+      joinOnlineRoom();
+    }
+  } catch (e) {}
+}
+
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => { bindEvents(); initGame(); checkUrlInviteParam(); });
+else { bindEvents(); initGame(); checkUrlInviteParam(); }
 </script>
 </body>
 </html>
