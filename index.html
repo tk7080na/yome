@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ヨメン (YOMEN) - PC対戦 & 2人通信対戦版</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8;
+    --accent: #38bdf8; --accent-d: #0284c7; --danger: #ef4444; --success: #22c55e; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  header h1 { font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge { background: var(--accent); color: #000; font-size: 0.72rem; padding: 2px 7px; border-radius: 4px; font-weight: 800; }
+  .badge-lv-header { background: #581c87; color: #f3e8ff; border: 1px solid #c084fc; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: 800; }
+  .mini-lv-tag { display: inline-block; background: rgba(88,28,135,0.75); border: 1px solid #c084fc; color: #f3e8ff; font-size: 0.7rem; font-weight: 800; padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+  .header-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  button { background: #334155; color: var(--text); border: 1px solid #475569; padding: 7px 13px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  button:hover:not(:disabled) { background: #475569; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: var(--accent-d); color: #fff; }
+  button.success { background: var(--success); color: #0f172a; border-color: var(--success); }
+  button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+  button.sound-on-btn { background: #064e3b; border-color: #34d399; color: #a7f3d0; }
+  button.confirm-ok-btn { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; border: 2px solid #bbf7d0; font-size: 1rem; font-weight: 900; padding: 9px 18px; border-radius: 10px; box-shadow: 0 0 14px rgba(34,197,94,0.55); }
+  .btn-toggle-collapse { background: #0f172a; border: 1px solid var(--accent); color: var(--accent); padding: 5px 11px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; }
+
+  main { flex: 1; max-width: 1200px; width: 100%; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+  .status-banner { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 9px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .status-text { font-weight: 700; font-size: 0.94rem; }
+  .stats-bar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .stat-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 7px; font-size: 0.8rem; font-weight: 800; background: #0f172a; border: 1px solid #334155; }
+  .stat-pill.win { border-color: #22c55e; color: #86efac; }
+  .stat-pill.lose { border-color: #ef4444; color: #fca5a5; }
+  .stat-pill.miss { border-color: #f59e0b; color: #fde047; }
+  .stat-pill.lv { border-color: #c084fc; color: #e9d5ff; }
+  .stat-pill strong { font-size: 0.95rem; color: #fff; }
+
+  .latest-answer-box { background: linear-gradient(90deg, #092238, #162842 50%, #241938); border: 2px solid #38bdf8; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .latest-answer-box.pc-turn-style { border-color: #f59e0b; background: linear-gradient(90deg, #33220a, #1e293b 60%, #261a38); }
+  .latest-answer-box.sys-style { border-color: #22c55e; }
+  .latest-answer-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; }
+  .latest-tag { background: #0284c7; color: #fff; font-size: 0.78rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; white-space: nowrap; }
+  .latest-answer-box.pc-turn-style .latest-tag { background: #d97706; }
+  .latest-answer-box.sys-style .latest-tag { background: #16a34a; }
+  .latest-content { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.02rem; font-weight: 800; color: #fff; }
+
+  .ans-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 8px; font-weight: 900; }
+  .ans-pill.opp-ans { background: linear-gradient(135deg, #0369a1, #0284c7); border: 2px solid #7dd3fc; color: #fff; font-size: 1.12rem; box-shadow: 0 0 12px rgba(56,189,248,0.45); }
+  .ans-pill.opp-ans .opp-badge-mini { background: #fef08a; color: #0f172a; font-size: 0.72rem; padding: 1px 5px; border-radius: 4px; }
+  .ans-pill.you-ans { background: rgba(15,23,42,0.85); border: 1px solid #64748b; color: #cbd5e1; font-size: 0.88rem; font-weight: 700; }
+
+  .color-dot { display: inline-block; width: 13px; height: 13px; border-radius: 3px; vertical-align: middle; margin: 0 2px; }
+  .c-red { background: #ef4444; color: #fff; border: 1px solid #fca5a5; }
+  .c-black { background: #18181b; color: #f4f4f5; border: 1px solid #71717a; }
+  .c-yellow { background: #facc15; color: #0f172a; border: 2px solid #fef08a; }
+  .c-blue { background: #2563eb; color: #fff; border: 2px solid #bfdbfe; }
+  .c-white { background: #fff; color: #0f172a; border: 2px solid #94a3b8; }
+  .c-green { background: #16a34a; color: #fff; border: 2px solid #bbf7d0; }
+
+  .my-setup-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .my-setup-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .my-setup-header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .my-setup-body { display: flex; flex-direction: column; gap: 10px; align-items: center; padding-top: 8px; border-top: 1px solid var(--border); }
+  .my-setup-card.collapsed .my-setup-body { display: none; }
+
+  .board-3d-viewer { width: 100%; border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .board-3d-viewer.my-theme { background: linear-gradient(180deg, #0b1b2b, #13283d); border: 2px solid #0284c7; }
+  .board-3d-viewer.guess-theme { background: linear-gradient(180deg, #130b21, #1d1130); border: 2px solid #a855f7; margin-top: 4px; }
+  .board-3d-viewer.revealed-theme { background: linear-gradient(180deg, #082f23, #0f3d2e) !important; border: 2px solid #22c55e !important; }
+  .board-3d-header { width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .my-theme .board-3d-title { font-size: 0.84rem; font-weight: 800; color: #e0f2fe; }
+  .guess-theme .board-3d-title { font-size: 0.84rem; font-weight: 800; color: #f3e8ff; }
+  .revealed-theme .board-3d-title { color: #86efac !important; }
+
+  .board-3d-rotate-btns { display: flex; gap: 5px; align-items: center; background: rgba(15,23,42,0.85); padding: 3px 5px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.35); }
+  .board-3d-rotate-btns button { padding: 4px 10px; font-size: 0.78rem; font-weight: 800; }
+  .btn-view-rot { background: linear-gradient(135deg, #0f766e, #115e59) !important; border: 2px solid #5eead4 !important; color: #fff !important; }
+
+  .board-3d-color-bar { width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; padding: 5px 9px; }
+  .color-bar-label { font-size: 0.75rem; font-weight: 800; color: #e2e8f0; }
+  .btn-3d-color-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 4px 11px; font-size: 0.78rem; font-weight: 900; border-radius: 6px; }
+  .btn-3d-color-toggle.is-selected { outline: 3px solid #fef08a; outline-offset: 1px; box-shadow: 0 0 10px rgba(254,240,138,0.8); }
+  .btn-3d-color-toggle.is-hidden { opacity: 0.82; border-style: dashed; border-width: 2px; }
+
+  .board-3d-canvas { width: 100%; display: flex; justify-content: center; align-items: center; border-radius: 8px; padding: 5px; touch-action: none; }
+  .my-theme .board-3d-canvas { background: radial-gradient(circle, #132d46, #091522); border: 1px solid #0369a1; }
+  .guess-theme .board-3d-canvas { background: radial-gradient(circle, #261640, #10091c); border: 1px solid #581c87; }
+  .revealed-theme .board-3d-canvas { background: radial-gradient(circle, #0c4030, #061c15) !important; border-color: #16a34a !important; }
+  .board-3d-canvas svg { width: 100%; max-width: 355px; height: 238px; display: block; touch-action: none; }
+
+  .voxel-3d-clickable { cursor: grab; }
+  .voxel-3d-clickable:hover { filter: brightness(1.18); }
+  .base-cell-3d-clickable { cursor: pointer; }
+  .base-cell-3d-clickable:hover { fill: rgba(56,189,248,0.18); }
+  .my-theme .board-3d-caption { font-size: 0.71rem; color: #7dd3fc; text-align: center; }
+  .guess-theme .board-3d-caption { font-size: 0.71rem; color: #d8b4fe; text-align: center; }
+
+  .controls-area, .catalog-box { width: 100%; background: #0f172a; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .block-actions { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+  .block-actions button { padding: 6px 12px; font-size: 0.79rem; }
+  .option-row { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding: 7px 9px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; }
+  .option-label { font-size: 0.8rem; font-weight: 800; color: #e2e8f0; }
+  .btn-choice { padding: 4px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: #0f172a; border: 1.5px solid #475569; color: #cbd5e1; }
+  .btn-choice.active { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #7dd3fc; color: #fff; box-shadow: 0 0 9px rgba(56,189,248,0.45); }
+  .btn-lv.active { background: linear-gradient(135deg, #7e22ce, #6b21a8); border-color: #e9d5ff; color: #fff; box-shadow: 0 0 9px rgba(192,132,252,0.5); }
+  .lv-desc-text { width: 100%; text-align: center; font-size: 0.74rem; color: #d8b4fe; font-weight: 600; margin-top: 2px; }
+  .setup-btn-row { display: flex; gap: 8px; margin-top: 9px; }
+  .hint-text { font-size: 0.78rem; color: var(--muted); margin-top: 5px; text-align: center; }
+
+  .catalog-title { font-size: 0.78rem; font-weight: 700; color: var(--accent); text-align: center; margin-bottom: 6px; }
+  .catalog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .catalog-item { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 5px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .catalog-item svg { width: 68px; height: 52px; margin-bottom: 3px; }
+  .catalog-item span { font-size: 0.7rem; font-weight: 700; color: #e2e8f0; }
+  .catalog-item small { font-size: 0.64rem; color: var(--muted); }
+
+  .boards-wrapper { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 850px) { .boards-wrapper { grid-template-columns: 1fr; } }
+
+  .board-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .board-header { width: 100%; display: flex; justify-content: space-between; align-items: center; padding-bottom: 7px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 4px; }
+  .board-title { font-weight: 700; font-size: 0.96rem; }
+  .zone-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.12); flex-wrap: wrap; gap: 4px; }
+
+  .question-field-zone { width: 100%; background: linear-gradient(180deg, #0d2d44, #0b2538); border: 2px solid #0ea5e9; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+  .zone-badge-question { background: #0284c7; color: #fff; font-size: 0.76rem; font-weight: 800; padding: 2px 8px; border-radius: 5px; }
+  .zone-sub-question { font-size: 0.72rem; color: #7dd3fc; font-weight: 600; }
+
+  .grid-arena { display: grid; grid-template-columns: 46px repeat(3, 80px) 46px; grid-template-rows: 46px repeat(3, 80px) 46px; gap: 5px; align-items: center; justify-items: center; margin: 3px 0; }
+  @media (max-width: 440px) { .grid-arena { grid-template-columns: 40px repeat(3, 66px) 40px; grid-template-rows: 40px repeat(3, 66px) 40px; } }
+
+  .side-btn { width: 100%; height: 100%; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 0.86rem; font-weight: 800; border-radius: 7px; background: #082032; border: 1.5px solid #0284c7; color: #7dd3fc; }
+  .side-btn:hover:not(:disabled) { background: #38bdf8; color: #04131f; }
+  .side-btn.asked-side { background: #0f172a !important; color: #fef08a !important; border: 2px solid #38bdf8 !important; flex-direction: column; gap: 2px; line-height: 1; padding: 2px; opacity: 1 !important; }
+  .side-letter-top { font-size: 0.76rem; font-weight: 900; color: #fef08a; }
+  .side-dots-row { display: flex; gap: 2px; align-items: center; justify-content: center; background: rgba(2,6,23,0.85); padding: 2px 3px; border-radius: 4px; }
+  .mini-tier-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .mini-tier-dot.c-blue { background: #3b82f6; border: 1.5px solid #dbeafe; }
+  .mini-tier-dot.c-white { background: #fff; border: 1.5px solid #64748b; }
+  .mini-tier-dot.c-green { background: #22c55e; border: 1.5px solid #dcfce7; }
+  .mini-tier-dot.c-red { background: #ef4444; border: 1.5px solid #fecaca; }
+  .mini-tier-dot.c-black { background: #18181b; border: 1.5px solid #a1a1aa; }
+  .mini-tier-dot.c-yellow { background: #facc15; border: 1.5px solid #fef08a; }
+  .mini-tier-none { background: #1e293b; border: 1.5px dashed #64748b; }
+
+  .cell { width: 100%; height: 100%; background: #071927; border: 2px solid #0369a1; border-radius: 8px; position: relative; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 3px; }
+  .cell:hover { border-color: #38bdf8; background: #0c2b42; }
+  .cell.asked-cell { border-color: #7dd3fc; background: #081d2e; }
+  .cell-num { position: absolute; top: 3px; left: 5px; font-size: 0.7rem; font-weight: 900; color: #94a3b8; pointer-events: none; z-index: 3; line-height: 1; }
+  .cell.asked-cell .cell-num { background: rgba(15,23,42,0.88); color: #f8fafc; padding: 1px 4px; border-radius: 4px; }
+
+  .top-clue-badge { width: 100%; height: 100%; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 9px; text-align: center; line-height: 1.1; }
+  .top-clue-badge.c-blue { background: linear-gradient(145deg, #3b82f6, #1d4ed8); border: 2px solid #bfdbfe; color: #fff; }
+  .top-clue-badge.c-white { background: linear-gradient(145deg, #fff, #e2e8f0); border: 2px solid #64748b; color: #0f172a; }
+  .top-clue-badge.c-green { background: linear-gradient(145deg, #22c55e, #15803d); border: 2px solid #bbf7d0; color: #fff; }
+  .top-clue-badge.c-red { background: linear-gradient(145deg, #ef4444, #b91c1c); border: 2px solid #fecaca; color: #fff; }
+  .top-clue-badge.c-black { background: linear-gradient(145deg, #3f3f46, #18181b); border: 2px solid #a1a1aa; color: #f4f4f5; }
+  .top-clue-badge.c-yellow { background: linear-gradient(145deg, #facc15, #ca8a04); border: 2px solid #fef08a; color: #0f172a; }
+  .top-clue-tier { font-size: 0.68rem; font-weight: 800; }
+  .top-clue-color-name { font-size: 1.02rem; font-weight: 900; margin-top: 1px; }
+  .top-clue-empty { background: rgba(239,68,68,0.22); border: 2px dashed #f87171; color: #fca5a5; padding-top: 7px; }
+  .top-clue-empty .empty-x { font-size: 1.25rem; font-weight: 900; line-height: 1; }
+  .top-clue-empty .empty-txt { font-size: 0.64rem; font-weight: 800; }
+  .top-clue-unasked { font-size: 0.72rem; color: #38bdf8; opacity: 0.55; pointer-events: none; }
+
+  .side-clues-summary { width: 100%; margin-top: 8px; background: #061826; border: 1px solid #0284c7; border-radius: 7px; padding: 7px 9px; }
+  .side-clues-summary-title { font-size: 0.74rem; font-weight: 800; color: #7dd3fc; margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .side-clues-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .side-clue-chip { background: #0c2c44; border: 1px solid #38bdf8; border-radius: 5px; padding: 3px 7px; font-size: 0.74rem; font-weight: 700; color: #f8fafc; display: inline-flex; align-items: center; gap: 4px; }
+  .side-clue-chip strong { color: #fef08a; }
+
+  .answer-work-zone { width: 100%; background: linear-gradient(180deg, #2e1d47, #261a38); border: 2px solid #c084fc; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+  .zone-badge-answer { background: #9333ea; color: #fff; font-size: 0.76rem; font-weight: 800; padding: 2px 8px; border-radius: 5px; }
+  .zone-sub-answer { font-size: 0.72rem; color: #e9d5ff; font-weight: 600; }
+  .answer-work-zone .block-actions { margin-top: 8px; }
+  .answer-work-zone .block-actions button { background: #3b235a; border-color: #7e22ce; color: #f3e8ff; }
+
+  .opp-bullet-history-box { width: 100%; background: #0b1d2e; border: 2px solid #0284c7; border-radius: 9px; padding: 10px 12px; }
+  .opp-bullet-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1px solid #1e3a5f; }
+  .opp-bullet-title { font-size: 0.86rem; font-weight: 800; color: #7dd3fc; }
+  .opp-bullet-count { font-size: 0.74rem; background: #0369a1; color: #fff; padding: 2px 7px; border-radius: 10px; font-weight: 700; }
+  .opp-bullet-list { list-style-type: disc; padding-left: 18px; max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+  .opp-bullet-list li { font-size: 0.85rem; color: #f1f5f9; }
+  .opp-bullet-list li::marker { color: #38bdf8; }
+  .opp-bullet-q { font-weight: 800; color: #fef08a; }
+  .opp-bullet-empty { list-style: none !important; margin-left: -16px; color: #94a3b8 !important; font-size: 0.8rem !important; }
+
+  .panel-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .panel-box-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .panel-box h3 { font-size: 0.92rem; color: var(--accent); }
+  .panel-box-body { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .panel-box.collapsed .panel-box-body { display: none; }
+  .log-list { height: 165px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; font-size: 0.83rem; }
+  .log-item { background: #0f172a; padding: 7px 9px; border-radius: 6px; border-left: 3px solid #475569; }
+  .log-item.you { border-left-color: var(--accent); }
+  .log-item.pc { border-left-color: var(--warn); }
+  .log-item.sys { border-left-color: var(--success); font-weight: bold; }
+  .log-ans-highlight { display: inline-block; background: #0369a1; color: #fff; border: 1px solid #38bdf8; font-weight: 800; padding: 1px 6px; border-radius: 4px; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+  .modal-backdrop.open { display: flex; }
+  .modal-content { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; max-width: 580px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 18px; }
+  .modal-content h2 { margin-bottom: 10px; color: var(--accent); }
+  .modal-content p, .modal-content li { font-size: 0.88rem; color: #cbd5e1; margin-bottom: 7px; }
+  .modal-content ul { padding-left: 18px; margin-bottom: 14px; }
+
+  /* 2人通信対戦パネル用スタイル */
+  .mode-switch-bar { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .mode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-mode-tab { padding: 7px 14px; border-radius: 8px; font-size: 0.86rem; font-weight: 800; background: #0f172a; border: 2px solid #475569; color: #cbd5e1; }
+  .btn-mode-tab.active-solo { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #7dd3fc; color: #fff; box-shadow: 0 0 10px rgba(56,189,248,0.4); }
+  .btn-mode-tab.active-online { background: linear-gradient(135deg, #059669, #047857); border-color: #6ee7b7; color: #fff; box-shadow: 0 0 10px rgba(16,185,129,0.45); }
+  .online-lobby-box { width: 100%; background: linear-gradient(180deg, #062825, #0b1f2e); border: 2px solid #10b981; border-radius: 10px; padding: 11px 14px; display: none; flex-direction: column; gap: 9px; }
+  .online-lobby-box.open { display: flex; }
+  .online-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+  .room-input { background: #0f172a; border: 2px solid #38bdf8; color: #fff; padding: 7px 12px; border-radius: 7px; font-size: 1rem; font-weight: 900; width: 135px; text-align: center; letter-spacing: 2px; text-transform: uppercase; user-select: text; }
+  .room-code-badge { background: #0f172a; border: 2px dashed #34d399; color: #6ee7b7; font-size: 1.15rem; font-weight: 900; padding: 4px 13px; border-radius: 8px; letter-spacing: 2px; user-select: all; }
+  .online-status-pill { font-size: 0.8rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; background: rgba(15,23,42,0.85); border: 1px solid #34d399; color: #a7f3d0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ヨメン <span class="badge" id="header-mode-badge">YOMEN PC対戦</span> <span class="badge-lv-header" id="header-ai-lv">vs Lv.3 中級</span></h1>
+  <div class="header-btns">
+    <button type="button" id="btn-sound" class="sound-on-btn">🔔 効果音: ON</button>
+    <button type="button" id="btn-rules">ルール説明</button>
+    <button type="button" id="btn-restart" class="primary">新しい対戦を始める</button>
+  </div>
+</header>
+
+<main>
+  <div class="mode-switch-bar">
+    <div class="mode-tabs">
+      <button type="button" id="tab-mode-solo" class="btn-mode-tab active-solo" onclick="switchGameMode('SOLO')">🤖 1人用（PC対戦）</button>
+      <button type="button" id="tab-mode-online" class="btn-mode-tab" onclick="switchGameMode('ONLINE')">📡 2人用（スマホ2台通信対戦）</button>
+    </div>
+    <span style="font-size:0.78rem; color:#94a3b8; font-weight:700;" id="mode-hint-text">1人でAIと対戦するモードです</span>
+  </div>
+
+  <div class="online-lobby-box" id="online-lobby-box">
+    <div class="online-row">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btn-create-room" class="success">🏠 ルームを作成する（先攻ホスト）</button>
+        <span style="color:#94a3b8; font-size:0.82rem; font-weight:700;">または</span>
+        <input type="text" id="input-room-code" class="room-input" maxlength="6" placeholder="4桁ID">
+        <button type="button" id="btn-join-room" class="primary">🚪 ルームに参加</button>
+      </div>
+      <div class="online-status-pill" id="online-conn-status">未接続（ルームを作成またはID入力で参加）</div>
+    </div>
+    <div class="online-row" id="active-room-bar" style="display:none; padding-top:6px; border-top:1px solid rgba(52,211,153,0.3);">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:0.82rem; font-weight:800; color:#a7f3d0;">🔑 ルームID:</span>
+        <span class="room-code-badge" id="display-room-code">----</span>
+        <button type="button" id="btn-copy-room" style="padding:4px 10px; font-size:0.78rem;">📋 IDをコピー</button>
+        <span id="online-role-label" style="font-size:0.8rem; font-weight:800; color:#fef08a;"></span>
+      </div>
+      <button type="button" id="btn-leave-room" class="danger" style="padding:4px 10px; font-size:0.78rem;">退出する</button>
+    </div>
+  </div>
+
+  <div class="status-banner">
+    <div class="status-text" id="status-msg">【準備フェーズ】ブロックを配置し、AIレベルと先攻を選んで「この配置で対戦開始！」を押してください</div>
+    <div class="stats-bar">
+      <span class="stat-pill lv">🤖 対戦相手: <strong id="stat-ai-lv">Lv.3 中級</strong></span>
+      <span class="stat-pill win">🏆 勝利: <strong id="stat-wins">0</strong>勝</span>
+      <span class="stat-pill lose">💀 敗北: <strong id="stat-losses">0</strong>敗</span>
+      <span class="stat-pill miss">⚠️ 誤答: <strong id="you-miss">0</strong>/2回 (累計:<strong id="stat-total-miss">0</strong> / 相手:<strong id="pc-miss">0</strong>/2)</span>
+    </div>
+  </div>
+
+  <div class="latest-answer-box sys-style" id="latest-answer-box">
+    <div class="latest-answer-left">
+      <span class="latest-tag" id="latest-tag">💡 最新の解答</span>
+      <div class="latest-content" id="latest-content">対戦開始後、PCの答えやPCの質問がここに大きく表示されます</div>
+    </div>
+    <div class="latest-answer-right" id="latest-confirm-area" style="display:none;">
+      <button type="button" id="btn-confirm-next" class="confirm-ok-btn">✅ OK（次へ進む）</button>
+    </div>
+  </div>
+
+  <section class="my-setup-card" id="my-setup-card">
+    <div class="my-setup-header">
+      <div class="my-setup-header-left">
+        <span class="board-title" id="my-board-header-title">🛡️ あなたの秘密の配置（赤・黒・黄）</span>
+        <span id="your-valid-badge" style="font-size:0.78rem; color:var(--warn); font-weight:700;">配置調整中</span>
+      </div>
+      <button type="button" id="btn-toggle-my-board" class="btn-toggle-collapse" style="display:none;">▼ 自分の配置を開く</button>
+    </div>
+
+    <div class="my-setup-body" id="my-setup-body">
+      <div class="board-3d-viewer my-theme">
+        <div class="board-3d-header">
+          <span class="board-3d-title">🧊 あなたの配置3Dビュー（ドラッグ／マスクリックで移動）</span>
+          <div class="board-3d-rotate-btns">
+            <button type="button" class="btn-view-rot" onclick="rotate3DView('my', -1)">↺ 視点左</button>
+            <button type="button" class="btn-view-rot" onclick="rotate3DView('my', 1)">↻ 視点右</button>
+          </div>
+        </div>
+        <div class="board-3d-color-bar" id="my-3d-color-bar"></div>
+        <div class="board-3d-canvas" id="my-3d-board"></div>
+        <div class="board-3d-caption" id="my-3d-caption">手前左：J・K・L 側 ／ 手前右：I・H・G 側 ／ 奥右：D・E・F</div>
+      </div>
+
+      <div class="controls-area" id="my-controls">
+        <div class="block-actions">
+          <button type="button" onmouseenter="setAxisPreview('my','z')" onmouseleave="setAxisPreview('my',null)" onclick="triggerRotateWithAxis('my','z')">水平回転 ↻</button>
+          <button type="button" onmouseenter="setAxisPreview('my','x')" onmouseleave="setAxisPreview('my',null)" onclick="triggerRotateWithAxis('my','x')">縦に起こす(L-D) ↕</button>
+          <button type="button" onmouseenter="setAxisPreview('my','y')" onmouseleave="setAxisPreview('my',null)" onclick="triggerRotateWithAxis('my','y')">縦に起こす(A-I) ↕</button>
+        </div>
+        <div class="hint-text">条件：①最大高さ2〜3段　②空中に浮かせない（ドラッグやマスクリックでスムーズに移動）</div>
+
+        <div class="option-row" id="ai-level-selector">
+          <span class="option-label">🤖 AIレベル:</span>
+          <button type="button" class="btn-choice btn-lv" data-lv="1" onclick="selectAiLevel(1)">Lv.1 入門</button>
+          <button type="button" class="btn-choice btn-lv" data-lv="2" onclick="selectAiLevel(2)">Lv.2 初級</button>
+          <button type="button" class="btn-choice btn-lv active" data-lv="3" onclick="selectAiLevel(3)">Lv.3 中級</button>
+          <button type="button" class="btn-choice btn-lv" data-lv="4" onclick="selectAiLevel(4)">Lv.4 上級</button>
+          <button type="button" class="btn-choice btn-lv" data-lv="5" onclick="selectAiLevel(5)">Lv.5 最強</button>
+          <div class="lv-desc-text" id="lv-desc-text">Lv.3 中級：バランスよく候補を絞り込み、堅実に攻めてきます</div>
+        </div>
+
+        <div class="option-row" id="turn-order-selector">
+          <span class="option-label">⚡ 先攻選択:</span>
+          <button type="button" class="btn-choice active" data-order="RANDOM" onclick="selectFirstTurn('RANDOM')">🎲 ランダム</button>
+          <button type="button" class="btn-choice" data-order="PLAYER" onclick="selectFirstTurn('PLAYER')">👤 あなた先攻</button>
+          <button type="button" class="btn-choice" data-order="PC" onclick="selectFirstTurn('PC')">🤖 PC先攻</button>
+        </div>
+
+        <div class="setup-btn-row">
+          <button type="button" id="btn-random-setup" class="primary" style="flex:1;">🎲 ランダム配置</button>
+          <button type="button" id="btn-confirm-setup" class="success" style="flex:1.4;">この配置で対戦開始！</button>
+        </div>
+      </div>
+
+      <div class="catalog-box" id="shape-catalog" style="display:none;">
+        <div class="catalog-title">🧊 ブロック形状リファレンス（全3種）</div>
+        <div class="catalog-grid" id="catalog-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="boards-wrapper">
+    <div class="board-card">
+      <div class="board-header">
+        <span class="board-title" id="q-board-main-title">📡 質問フィールド（PCへ質問）<span class="mini-lv-tag" id="q-board-lv-tag">vs Lv.3 中級</span></span>
+        <span style="font-size:0.74rem; color:#7dd3fc;">聞いた答えを盤面に自動反映</span>
+      </div>
+
+      <div class="question-field-zone">
+        <div class="zone-header">
+          <span class="zone-badge-question">質問専用盤面</span>
+          <span class="zone-sub-question">マス(1〜9)か側面(A〜L)をクリック</span>
+        </div>
+        <div class="grid-arena" id="question-grid"></div>
+        <div class="hint-text" style="color:#7dd3fc; margin-top:5px;">
+          上面(1〜9)は色と段数、側面(A〜L)は1〜3段目の色ドットが盤面に反映されます
+        </div>
+        <div class="side-clues-summary" id="side-clues-summary" style="display:none;">
+          <div class="side-clues-summary-title">
+            <span id="side-clues-title-text">🔍 側面（A〜L）で判明したPCの答え</span>
+            <span style="font-size:0.68rem; color:#94a3b8;">1段 / 2段 / 3段</span>
+          </div>
+          <div class="side-clues-chips" id="side-clues-chips"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="board-card">
+      <div class="board-header">
+        <span class="board-title" id="guess-board-main-title">🧩 推理フィールド（青・白・緑を組立）</span>
+        <span style="font-size:0.74rem; color:#e9d5ff;" id="guess-board-sub-hint">3Dビューでドラッグ／クリック移動可能</span>
+      </div>
+
+      <div class="answer-work-zone">
+        <div class="zone-header">
+          <span class="zone-badge-answer" id="guess-zone-badge">推理・回答宣言盤面</span>
+          <span class="zone-sub-answer" id="guess-zone-sub">3Dビューで組み立てて回答宣言</span>
+        </div>
+
+        <div class="board-3d-viewer guess-theme" id="guess-3d-viewer-box">
+          <div class="board-3d-header">
+            <span class="board-3d-title" id="guess-3d-title">🧊 推理3Dビュー（ドラッグ／マスクリックで移動）</span>
+            <div class="board-3d-rotate-btns">
+              <button type="button" class="btn-view-rot" onclick="rotate3DView('guess', -1)">↺ 視点左</button>
+              <button type="button" class="btn-view-rot" onclick="rotate3DView('guess', 1)">↻ 視点右</button>
+            </div>
+          </div>
+          <div class="board-3d-color-bar" id="guess-3d-color-bar"></div>
+          <div class="board-3d-canvas" id="guess-3d-board"></div>
+          <div class="board-3d-caption" id="guess-3d-caption">手前左：J・K・L 側 ／ 手前右：I・H・G 側 ／ 奥右：D・E・F</div>
+        </div>
+
+        <div class="block-actions">
+          <button type="button" onmouseenter="setAxisPreview('guess','z')" onmouseleave="setAxisPreview('guess',null)" onclick="triggerRotateWithAxis('guess','z')">水平回転 ↻</button>
+          <button type="button" onmouseenter="setAxisPreview('guess','x')" onmouseleave="setAxisPreview('guess',null)" onclick="triggerRotateWithAxis('guess','x')">縦に起こす(L-D) ↕</button>
+          <button type="button" onmouseenter="setAxisPreview('guess','y')" onmouseleave="setAxisPreview('guess',null)" onclick="triggerRotateWithAxis('guess','y')">縦に起こす(A-I) ↕</button>
+        </div>
+        <div style="text-align:center; margin-top:9px; width:100%;">
+          <button type="button" id="btn-declare" class="danger" style="width:100%;" disabled>この推理配置で回答宣言する！</button>
+        </div>
+      </div>
+
+      <div class="opp-bullet-history-box">
+        <div class="opp-bullet-header">
+          <span class="opp-bullet-title" id="opp-bullet-title-text">📋 PCの回答履歴（判明したヒント一覧）</span>
+          <span class="opp-bullet-count" id="opp-bullet-count">0件</span>
+        </div>
+        <ul class="opp-bullet-list" id="opp-bullet-list">
+          <li class="opp-bullet-empty">まだ相手の回答はありません（左の質問フィールドを押すとここに箇条書きで記録されます）</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-box collapsed" id="log-panel-box">
+    <div class="panel-box-header">
+      <h3>📜 対戦全体の進行ログ <span id="log-count-badge" style="font-size:0.76rem; color:var(--muted); font-weight:normal;">(0件)</span></h3>
+      <button type="button" id="btn-toggle-log" class="btn-toggle-collapse">▼ 進行ログを開く</button>
+    </div>
+    <div class="panel-box-body"><div class="log-list" id="log-list"></div></div>
+  </div>
+</main>
+
+<div class="modal-backdrop" id="rules-modal">
+  <div class="modal-content">
+    <h2>📖 ヨメン (YOMEN) のルール（PC対戦版）</h2>
+    <p>3×3のマス目に、形と色が異なる3個の立体ブロックを各自で秘密裏に配置し、質問を通じて相手のブロック配置を先に当てた方が勝利する推理ゲームです。</p>
+    <ul>
+      <li><strong>ブロックの種類（各プレイヤー3個）</strong>：あなた（赤・黒・黄）、PC（青・白・緑）</li>
+      <li><strong>配置のルール</strong>：①3×3の枠内 ②最大高さ2〜3段 ③空中に浮かせないこと</li>
+      <li><strong>質問のルール</strong>：上面(1〜9)は質問された側だけが回答、側面(A〜L)はお互いが1〜3段目の手前の色を回答</li>
+      <li><strong>勝敗</strong>：完全一致で即勝利！<strong>2回誤答で敗北</strong>となります。</li>
+    </ul>
+    <div style="text-align:right;"><button type="button" class="primary" onclick="closeModal()">閉じる</button></div>
+  </div>
+</div>
+
+<script>
+const BASE_SHAPES = { L4: [[0,0,0],[1,0,0],[2,0,0],[0,1,0]], V3: [[0,0,0],[1,0,0],[0,0,1]], I2: [[0,0,0],[1,0,0]] };
+const BLOCK_PALETTE = {
+  red: { top:'#f87171', left:'#dc2626', right:'#991b1b', stroke:'#fecaca' },
+  black: { top:'#52525b', left:'#27272a', right:'#09090b', stroke:'#a1a1aa' },
+  yellow: { top:'#facc15', left:'#ca8a04', right:'#854d0e', stroke:'#fef08a' },
+  blue: { top:'#60a5fa', left:'#2563eb', right:'#1e40af', stroke:'#bfdbfe' },
+  white: { top:'#ffffff', left:'#cbd5e1', right:'#94a3b8', stroke:'#475569' },
+  green: { top:'#4ade80', left:'#16a34a', right:'#166534', stroke:'#bbf7d0' }
+};
+const PLAYER_BLOCKS_DEF = [
+  { id:'red', name:'赤 (L字4マス)', shapeKey:'L4', colorClass:'c-red', label:'赤' },
+  { id:'black', name:'黒 (角型3マス)', shapeKey:'V3', colorClass:'c-black', label:'黒' },
+  { id:'yellow', name:'黄 (棒型2マス)', shapeKey:'I2', colorClass:'c-yellow', label:'黄' }
+];
+const PC_BLOCKS_DEF = [
+  { id:'blue', name:'青 (L字4マス)', shapeKey:'L4', colorClass:'c-blue', label:'青' },
+  { id:'white', name:'白 (角型3マス)', shapeKey:'V3', colorClass:'c-white', label:'白' },
+  { id:'green', name:'緑 (棒型2マス)', shapeKey:'I2', colorClass:'c-green', label:'緑' }
+];
+const AI_LEVEL_CONFIG = {
+  1: { name:'Lv.1 入門', desc:'Lv.1 入門：のんびりランダム気味に質問し、候補が1通りに確定するまで宣言しません', poolSize:25, declareThreshold:1, declareChance:1.0, hardSetup:false, entropyWeight:0.2, leakWeight:0.0 },
+  2: { name:'Lv.2 初級', desc:'Lv.2 初級：基本の質問を行い、候補が2通りまで絞れたら宣言します', poolSize:80, declareThreshold:2, declareChance:0.75, hardSetup:false, entropyWeight:0.5, leakWeight:0.15 },
+  3: { name:'Lv.3 中級', desc:'Lv.3 中級：バランスよく候補を絞り込み、堅実に攻めてきます', poolSize:300, declareThreshold:2, declareChance:0.9, hardSetup:false, entropyWeight:0.85, leakWeight:0.4 },
+  4: { name:'Lv.4 上級', desc:'Lv.4 上級：全候補完全探索＋情報秘匿（側面ヒントを極力与えない）＋死角配置で攻めます', poolSize:99999, declareThreshold:2, declareChance:1.0, hardSetup:true, entropyWeight:1.1, leakWeight:0.85 },
+  5: { name:'Lv.5 最強', desc:'Lv.5 最強：全候補完全探索ミニマックス＋情報漏洩最小化＋鉄壁3段死角配置＋終盤の勝負宣言', poolSize:99999, declareThreshold:3, declareChance:1.0, hardSetup:true, entropyWeight:1.35, leakWeight:1.15 }
+};
+const COLOR_LABEL_CLASS = { '青':'c-blue', '白':'c-white', '緑':'c-green', '赤':'c-red', '黒':'c-black', '黄':'c-yellow' };
+const SIDE_LETTERS = ['A','B','C','D','E','F','G','H','I','J','K','L'];
+const SIDE_RAYS = {
+  A:[[0,0],[0,1],[0,2]], B:[[1,0],[1,1],[1,2]], C:[[2,0],[2,1],[2,2]],
+  D:[[2,0],[1,0],[0,0]], E:[[2,1],[1,1],[0,1]], F:[[2,2],[1,2],[0,2]],
+  G:[[2,2],[2,1],[2,0]], H:[[1,2],[1,1],[1,0]], I:[[0,2],[0,1],[0,0]],
+  J:[[0,2],[1,2],[2,2]], K:[[0,1],[1,1],[2,1]], L:[[0,0],[1,0],[2,0]]
+};
+const VIEW_CONFIGS = [
+  { backRight:['D','E','F'], frontRight:['G','H','I'], frontLeft:['J','K','L'], desc:'手前左：J・K・L 側 ／ 手前右：I・H・G 側 ／ 奥右：D・E・F' },
+  { backRight:['A','B','C'], frontRight:['D','E','F'], frontLeft:['I','H','G'], desc:'手前左：I・H・G 側 ／ 手前右：F・E・D 側 ／ 奥右：A・B・C' },
+  { backRight:['L','K','J'], frontRight:['A','B','C'], frontLeft:['F','E','D'], desc:'手前左：F・E・D 側 ／ 手前右：C・B・A 側 ／ 奥右：L・K・J' },
+  { backRight:['I','H','G'], frontRight:['L','K','J'], frontLeft:['C','B','A'], desc:'手前左：C・B・A 側 ／ 手前右：J・K・L 側 ／ 奥右：I・H・G' }
+];
+const QUESTION_LAYOUT = [[null,'A','B','C',null],['L',1,2,3,'D'],['K',4,5,6,'E'],['J',7,8,9,'F'],[null,'I','H','G',null]];
+const ISO_DX = 28, ISO_DY = 15.5, ISO_DZ = 23, BOARD_THICK = 16;
+const $ = id => document.getElementById(id);
+const isoPt = (gx, gy, gz = 0) => [(gx - gy) * ISO_DX, (gx + gy) * ISO_DY - gz];
+const fmtPts = pts => pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+
+let audioCtx = null;
+function playCueSound(type) {
+  if (!gameState.soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const tone = (freq, off, dur, wave = 'sine', vol = 0.14) => {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = wave; osc.frequency.setValueAtTime(freq, now + off);
+      g.gain.setValueAtTime(0.0001, now + off);
+      g.gain.exponentialRampToValueAtTime(vol, now + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now + off); osc.stop(now + off + dur + 0.02);
+    };
+    if (type === 'START')       { tone(523.25, 0, 0.14, 'triangle', 0.15); tone(783.99, 0.13, 0.24, 'triangle', 0.16); }
+    else if (type === 'ANSWER') { tone(659.25, 0, 0.12, 'sine', 0.14);     tone(880.00, 0.11, 0.20, 'sine', 0.15); }
+    else if (type === 'PC')     { tone(440.00, 0, 0.11, 'sine', 0.13);     tone(587.33, 0.10, 0.16, 'sine', 0.13); }
+    else if (type === 'WARN')   { tone(311.13, 0, 0.18, 'sawtooth', 0.14); tone(233.08, 0.19, 0.28, 'sawtooth', 0.15); }
+    else if (type === 'WIN')    { tone(523.25, 0, 0.12, 'triangle', 0.16); tone(659.25, 0.12, 0.12, 'triangle', 0.16); tone(783.99, 0.24, 0.12, 'triangle', 0.16); tone(1046.5, 0.36, 0.36, 'triangle', 0.18); }
+    else if (type === 'LOSE')   { tone(392.00, 0, 0.18, 'sawtooth', 0.13); tone(349.23, 0.18, 0.18, 'sawtooth', 0.13); tone(261.63, 0.36, 0.40, 'sawtooth', 0.15); }
+  } catch (e) {}
+}
+
+const gameState = {
+  mode: 'SOLO', // 'SOLO' | 'ONLINE'
+  onlineRole: null, // 'HOST' (赤黒黄) | 'GUEST' (青白緑)
+  roomId: null,
+  onlineReadyMe: false,
+  onlineReadyOpp: false,
+  lastProcessedEventId: 0,
+  phase: 'SETUP', soundEnabled: true, aiLevel: 3, firstTurnOrder: 'RANDOM',
+  myBoardCollapsed: false, logCollapsed: true,
+  myBlocks: [], pcBlocks: [], pcRevealed: false, guessBlocks: [],
+  selectedMyIdx: 0, selectedGuessIdx: 0,
+  myViewAngle: 0, myHiddenBlocks: new Set([0, 1, 2]), myAxisPreview: null,
+  guessViewAngle: 0, guessHiddenBlocks: new Set([0, 1, 2]), guessAxisPreview: null,
+  youMiss: 0, pcMiss: 0,
+  stats: { wins: 0, losses: 0, totalMiss: 0 },
+  previousFailedGuess: null,
+  allPlayerPatterns: [], allPcPatterns: [],
+  pcCandidates: [],         // PCから見たプレイヤー配置の残り候補
+  playerPerspectivePcCands: [], // プレイヤーから見たPC配置の残り候補（AIが自分の秘匿度を測るため追跡）
+  pcAskedQuestions: new Set(),
+  topClues: {}, sideClues: {}, pcAnswerHistory: []
+};
+
+const axisFlashTimer = { my: null, guess: null };
+
+function getTargetContext(target) {
+  const isMy = target === 'my';
+  return {
+    isMy,
+    blocks: isMy ? gameState.myBlocks : gameState.guessBlocks,
+    hiddenSet: isMy ? gameState.myHiddenBlocks : gameState.guessHiddenBlocks,
+    selectedIdx: isMy ? gameState.selectedMyIdx : gameState.selectedGuessIdx,
+    setSelectedIdx: idx => { if (isMy) gameState.selectedMyIdx = idx; else gameState.selectedGuessIdx = idx; },
+    viewAngle: isMy ? gameState.myViewAngle : gameState.guessViewAngle,
+    setViewAngle: val => { if (isMy) gameState.myViewAngle = val; else gameState.guessViewAngle = val; },
+    axisPreview: isMy ? gameState.myAxisPreview : gameState.guessAxisPreview,
+    setAxisPreview: val => { if (isMy) gameState.myAxisPreview = val; else gameState.guessAxisPreview = val; },
+    canEdit: isMy ? gameState.phase === 'SETUP' : gameState.phase !== 'GAMEOVER',
+    boardId: isMy ? 'my-3d-board' : 'guess-3d-board',
+    colorBarId: isMy ? 'my-3d-color-bar' : 'guess-3d-color-bar',
+    captionId: isMy ? 'my-3d-caption' : 'guess-3d-caption'
+  };
+}
+
+const cloneVoxels = v => v.map(c => [...c]);
+function rotateVoxels(voxels, axis) {
+  const rot = voxels.map(([x, y, z]) => axis === 'z' ? [-y, x, z] : axis === 'x' ? [x, -z, y] : [z, y, -x]);
+  const mx = Math.min(...rot.map(v => v[0])), my = Math.min(...rot.map(v => v[1])), mz = Math.min(...rot.map(v => v[2]));
+  return rot.map(([x, y, z]) => [x - mx, y - my, z - mz]);
+}
+function createBlockState(def, ox, oy) { return { ...def, voxels: cloneVoxels(BASE_SHAPES[def.shapeKey]), x: ox, y: oy, z: 0 }; }
+
+function buildGrid(blocks) {
+  const grid = Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => [null, null, null]));
+  let outOfBounds = false, overlap = false;
+  if (!Array.isArray(blocks)) return { grid, outOfBounds: true, overlap: false };
+  for (const b of blocks) {
+    for (const [vx, vy, vz] of b.voxels) {
+      const gx = b.x + vx, gy = b.y + vy, gz = b.z + vz;
+      if (gx < 0 || gx > 2 || gy < 0 || gy > 2 || gz < 0 || gz > 2) outOfBounds = true;
+      else { if (grid[gy][gx][gz] !== null) overlap = true; grid[gy][gx][gz] = b; }
+    }
+  }
+  return { grid, outOfBounds, overlap };
+}
+
+/* =========================================================================
+   AI高速探索用：盤面パターンの事前コンパイル（数値インデックス化）
+   これにより全パターン数万通りでも数ミリ秒で情報エントロピーを全探索可能
+   ========================================================================= */
+function compilePatternForAI(blocks) {
+  // 27マスを 0=空, 1=block0, 2=block1, 3=block2 のUint8Arrayに格納
+  const cells = new Uint8Array(27);
+  blocks.forEach((b, idx) => {
+    const code = idx + 1;
+    for (const [vx, vy, vz] of b.voxels) {
+      const gx = b.x + vx, gy = b.y + vy, gz = b.z + vz;
+      cells[gy * 9 + gx * 3 + gz] = code;
+    }
+  });
+  // 9つの上面質問(0..8)と12の側面質問(9..20)の全回答を整数コードとして事前計算
+  const answers = new Int32Array(21);
+  for (let i = 0; i < 9; i++) {
+    const x = i % 3, y = Math.floor(i / 3), base = y * 9 + x * 3;
+    let code = 0;
+    for (let z = 2; z >= 0; z--) {
+      if (cells[base + z] !== 0) {
+        code = (z + 1) * 10 + cells[base + z];
+        break;
+      }
+    }
+    answers[i] = code; // 0=なし, 11..33=(段数*10+色)
+  }
+  SIDE_LETTERS.forEach((ch, sIdx) => {
+    const coords = SIDE_RAYS[ch];
+    let code = 0;
+    for (let z = 0; z < 3; z++) {
+      let seen = 0;
+      for (const [x, y] of coords) {
+        const v = cells[y * 9 + x * 3 + z];
+        if (v !== 0) { seen = v; break; }
+      }
+      code = code * 10 + seen;
+    }
+    answers[9 + sIdx] = code; // 3桁整数 (例: 102 = 1段目色1, 2段目なし, 3段目色2)
+  });
+  return { blocks, cells, answers };
+}
+
+function validatePlacement(blocks, hiddenSet = null) {
+  if (hiddenSet && hiddenSet.size > 0) return { valid: false, reason: `未配置のブロックが${hiddenSet.size}個あります（色ボタンで全て出してください）` };
+  const { grid, outOfBounds, overlap } = buildGrid(blocks);
+  if (outOfBounds) return { valid: false, reason: '枠からはみ出しています' };
+  if (overlap) return { valid: false, reason: 'ブロック同士が重なっています' };
+  let maxH = 0;
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) {
+    if (grid[y][x][z] !== null) {
+      maxH = Math.max(maxH, z + 1);
+      if (z > 0 && grid[y][x][z - 1] === null) return { valid: false, reason: 'ブロックの下に空間（浮き）があります' };
+    }
+  }
+  if (maxH < 2) return { valid: false, reason: '最大の高さを2段以上にしてください' };
+  return { valid: true, reason: 'OK' };
+}
+
+function collectOccupiedCoords(blocks, indices, skipIdx = -1) {
+  const set = new Set();
+  for (const idx of indices) {
+    if (idx === skipIdx) continue;
+    for (const [vx, vy, vz] of blocks[idx].voxels) set.add(`${blocks[idx].x + vx},${blocks[idx].y + vy},${blocks[idx].z + vz}`);
+  }
+  return set;
+}
+
+function autoDropBlocks(blocks, activeIdx = -1, hiddenSet = null) {
+  const vis = blocks.map((_, i) => i).filter(i => !hiddenSet || !hiddenSet.has(i));
+  const order = vis.sort((a, b) => ((a === activeIdx ? 1 : 0) - (b === activeIdx ? 1 : 0)) || blocks[a].z - blocks[b].z);
+  const occ = new Set();
+  for (const idx of order) {
+    const b = blocks[idx];
+    for (let tz = 0; tz <= 2; tz++) if (!b.voxels.some(([vx, vy, vz]) => occ.has(`${b.x + vx},${b.y + vy},${tz + vz}`))) { b.z = tz; break; }
+    for (const [vx, vy, vz] of b.voxels) occ.add(`${b.x + vx},${b.y + vy},${b.z + vz}`);
+  }
+  let settled = false;
+  while (!settled) {
+    settled = true;
+    for (const i of vis) {
+      const b = blocks[i]; if (b.z === 0) continue;
+      const other = collectOccupiedCoords(blocks, vis, i);
+      const sup = b.voxels.some(([vx, vy, vz]) => vz === 0 && other.has(`${b.x + vx},${b.y + vy},${b.z - 1}`));
+      const drop = !b.voxels.some(([vx, vy, vz]) => other.has(`${b.x + vx},${b.y + vy},${b.z - 1 + vz}`));
+      if (!sup && drop) { b.z -= 1; settled = false; }
+    }
+  }
+}
+
+function generateAllValidBoardPatterns(defs) {
+  const orients = defs.map(d => {
+    const res = [], seen = new Set(); let cur = cloneVoxels(BASE_SHAPES[d.shapeKey]);
+    for (let ry = 0; ry < 4; ry++) {
+      for (let rz = 0; rz < 4; rz++) {
+        const s = [...cur].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]), k = JSON.stringify(s);
+        if (!seen.has(k)) { seen.add(k); res.push(s); }
+        cur = rotateVoxels(cur, 'z');
+      }
+      cur = rotateVoxels(cur, 'y');
+    }
+    return res;
+  });
+  const pls = defs.map((def, idx) => {
+    const list = [];
+    for (const vox of orients[idx]) for (let z = 0; z < 3; z++) for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
+      const cells = []; let ok = true;
+      for (const [vx, vy, vz] of vox) { const gx = x + vx, gy = y + vy, gz = z + vz; if (gx > 2 || gy > 2 || gz > 2) { ok = false; break; } cells.push([gx, gy, gz]); }
+      if (ok) list.push({ def, voxels: vox, x, y, z, cells });
+    }
+    return list;
+  });
+  const valid = [];
+  for (const b0 of pls[0]) {
+    const s0 = new Set(b0.cells.map(c => c.join(',')));
+    for (const b1 of pls[1]) {
+      if (b1.cells.some(c => s0.has(c.join(',')))) continue;
+      const s01 = new Set([...s0, ...b1.cells.map(c => c.join(','))]);
+      for (const b2 of pls[2]) {
+        if (b2.cells.some(c => s01.has(c.join(',')))) continue;
+        const bl = [{ ...b0.def, voxels: b0.voxels, x: b0.x, y: b0.y, z: b0.z }, { ...b1.def, voxels: b1.voxels, x: b1.x, y: b1.y, z: b1.z }, { ...b2.def, voxels: b2.voxels, x: b2.x, y: b2.y, z: b2.z }];
+        if (validatePlacement(bl).valid) valid.push(compilePatternForAI(bl));
+      }
+    }
+  }
+  return valid;
+}
+
+function getTopAnswer(blocks, cellNum) {
+  const { grid } = buildGrid(blocks), idx = cellNum - 1, x = idx % 3, y = Math.floor(idx / 3);
+  for (let z = 2; z >= 0; z--) if (grid[y][x][z] !== null) return `${z + 1}段目・${grid[y][x][z].label}`;
+  return 'なし（0段）';
+}
+
+function getSideAnswer(blocks, letter) {
+  const { grid } = buildGrid(blocks), coords = SIDE_RAYS[letter] || [], res = [];
+  for (let z = 0; z < 3; z++) {
+    let seen = 'なし';
+    for (const [x, y] of coords) if (grid[y][x][z] !== null) { seen = grid[y][x][z].label; break; }
+    res.push(`${z + 1}段:${seen}`);
+  }
+  return res.join(' / ');
+}
+
+function isExactMatch(bA, bB) {
+  if (!Array.isArray(bA) || !Array.isArray(bB)) return false;
+  const gA = buildGrid(bA).grid, gB = buildGrid(bB).grid;
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) if ((gA[y][x][z]?.id ?? null) !== (gB[y][x][z]?.id ?? null)) return false;
+  return true;
+}
+
+/* =========================================================================
+   強化版：鉄壁配置スコアリング（死角・重なり・3段構造・中央遮蔽を評価）
+   ========================================================================= */
+function scoreBoardComplexity(compiledPattern) {
+  const cells = compiledPattern.cells;
+  let score = 0;
+  let has3rdTier = false;
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      const base = y * 9 + x * 3;
+      const c0 = cells[base], c1 = cells[base + 1], c2 = cells[base + 2];
+      // 上から見たときに下に隠れるマスが多いほど高評価
+      if (c2 !== 0) { score += 6; has3rdTier = true; }
+      if (c0 !== 0 && c1 !== 0 && c0 !== c1) score += 5; // 1段目と2段目で色が違う（上面質問で1段目が隠れる）
+      if (c1 !== 0 && c2 !== 0 && c1 !== c2) score += 5; // 2段目と3段目で色が違う
+      // 中央列（x=1 または y=1）にブロックが集中していると、4方向からの側面質問で奥のブロックを隠せる
+      if ((x === 1 || y === 1) && (c0 !== 0 || c1 !== 0)) score += 2;
+      if (x === 1 && y === 1 && c0 !== 0) score += 3;
+    }
+  }
+  // 同じ側面質問で同じ色が連続して見えると情報が少なくなるため加点
+  for (let s = 9; s < 21; s++) {
+    const code = compiledPattern.answers[s];
+    const d1 = Math.floor(code / 100), d2 = Math.floor((code % 100) / 10), d3 = code % 10;
+    if (d1 !== 0 && d1 === d2) score += 2;
+    if (d2 !== 0 && d2 === d3) score += 2;
+  }
+  if (!has3rdTier) score -= 4;
+  return score;
+}
+
+/* 3Dドラッグ（PC・スマホ共通スムース操作） & マスクリック */
+const drag3DState = { active: false, pointerId: null, target: null, blockIdx: 0, sx: 0, sy: 0, bx: 0, by: 0, cachedScale: 1 };
+const getPointerXY = ev => { const p = ev.touches?.[0] || ev.changedTouches?.[0] || ev; return [p.clientX || 0, p.clientY || 0]; };
+
+function startDrag3DBlock(ev, target, blockIdx) {
+  const ctx = getTargetContext(target);
+  if (!ctx.canEdit || (ev.button !== undefined && ev.button !== 0)) return;
+  const [cx, cy] = getPointerXY(ev);
+  const rect = $(ctx.boardId)?.querySelector('svg')?.getBoundingClientRect();
+  const sc = rect?.width > 0 ? 276 / rect.width : 1;
+
+  ctx.setSelectedIdx(blockIdx);
+  Object.assign(drag3DState, {
+    active: true,
+    pointerId: ev.pointerId ?? null,
+    target,
+    blockIdx,
+    sx: cx,
+    sy: cy,
+    bx: ctx.blocks[blockIdx].x,
+    by: ctx.blocks[blockIdx].y,
+    cachedScale: sc
+  });
+
+  // キャンバス要素でポインターをキャプチャし、SVG再描画後も指の動きを完全追跡する
+  const boardEl = $(ctx.boardId);
+  if (boardEl && ev.pointerId !== undefined && boardEl.setPointerCapture) {
+    try { boardEl.setPointerCapture(ev.pointerId); } catch (e) {}
+  }
+
+  render3DBoard(target);
+  if (ev.cancelable) ev.preventDefault();
+  ev.stopPropagation();
+}
+
+function handleGlobalPointerMove(ev) {
+  if (!drag3DState.active) return;
+  if (drag3DState.pointerId !== null && ev.pointerId !== undefined && ev.pointerId !== drag3DState.pointerId) return;
+
+  const ctx = getTargetContext(drag3DState.target);
+  const [cx, cy] = getPointerXY(ev);
+  const sc = drag3DState.cachedScale;
+  const dxPx = (cx - drag3DState.sx) * sc, dyPx = (cy - drag3DState.sy) * sc;
+  const dtx = (dxPx / ISO_DX + dyPx / ISO_DY) / 2, dty = (dyPx / ISO_DY - dxPx / ISO_DX) / 2;
+  const a = ctx.viewAngle;
+  const [dgx, dgy] = a === 0 ? [Math.round(dtx), Math.round(dty)] : a === 1 ? [Math.round(dty), Math.round(-dtx)] : a === 2 ? [Math.round(-dtx), Math.round(-dty)] : [Math.round(-dty), Math.round(dtx)];
+  const b = ctx.blocks[drag3DState.blockIdx];
+  const nx = Math.max(0, Math.min(2, drag3DState.bx + dgx)), ny = Math.max(0, Math.min(2, drag3DState.by + dgy));
+
+  if (b.x !== nx || b.y !== ny) {
+    b.x = nx;
+    b.y = ny;
+    autoDropBlocks(ctx.blocks, drag3DState.blockIdx, ctx.hiddenSet);
+    // ドラッグ中は画面全体(updateUI)ではなく対象の3Dボードのみ軽量更新
+    render3DBoard(drag3DState.target);
+  }
+  if (ev.cancelable) ev.preventDefault();
+}
+
+function endDrag3DBlock(ev) {
+  if (!drag3DState.active) return;
+  if (drag3DState.pointerId !== null && ev?.pointerId !== undefined && ev.pointerId !== drag3DState.pointerId) return;
+  const target = drag3DState.target;
+  const boardEl = $(getTargetContext(target).boardId);
+  if (boardEl && drag3DState.pointerId !== null && boardEl.releasePointerCapture) {
+    try { boardEl.releasePointerCapture(drag3DState.pointerId); } catch (e) {}
+  }
+  drag3DState.active = false;
+  drag3DState.pointerId = null;
+  // 指を離したタイミングでボタン状態やバリデーション表示を確定更新
+  updateUI();
+}
+
+window.addEventListener('pointermove', handleGlobalPointerMove, { passive: false });
+window.addEventListener('pointerup', endDrag3DBlock);
+window.addEventListener('pointercancel', endDrag3DBlock);
+// フォールバック（古いブラウザ用）
+window.addEventListener('mousemove', handleGlobalPointerMove);
+window.addEventListener('mouseup', endDrag3DBlock);
+window.addEventListener('touchmove', handleGlobalPointerMove, { passive: false });
+window.addEventListener('touchend', endDrag3DBlock);
+
+function spawnBlockOnBoard(ctx, blockIdx) {
+  const b = ctx.blocks[blockIdx]; b.z = 0;
+  const vis = ctx.blocks.map((_, i) => i).filter(i => !ctx.hiddenSet.has(i));
+  const occ = collectOccupiedCoords(ctx.blocks, vis, blockIdx);
+  const fits = (tx, ty) => b.voxels.every(([vx, vy, vz]) => tx + vx >= 0 && tx + vx <= 2 && ty + vy >= 0 && ty + vy <= 2 && vz <= 2 && !occ.has(`${tx + vx},${ty + vy},${vz}`));
+  if (!fits(b.x, b.y)) outer: for (let ty = 0; ty < 3; ty++) for (let tx = 0; tx < 3; tx++) if (fits(tx, ty)) { b.x = tx; b.y = ty; break outer; }
+  ctx.hiddenSet.delete(blockIdx);
+  autoDropBlocks(ctx.blocks, blockIdx, ctx.hiddenSet);
+}
+
+function moveSelectedToCell(target, gx, gy) {
+  const ctx = getTargetContext(target); if (!ctx.canEdit) return;
+  if (ctx.hiddenSet.has(ctx.selectedIdx)) ctx.hiddenSet.delete(ctx.selectedIdx);
+  const b = ctx.blocks[ctx.selectedIdx]; b.x = gx; b.y = gy;
+  autoDropBlocks(ctx.blocks, ctx.selectedIdx, ctx.hiddenSet);
+  updateUI();
+}
+
+function setAxisPreview(target, axis) {
+  const ctx = getTargetContext(target);
+  if (ctx.canEdit) { ctx.setAxisPreview(axis); render3DBoard(target); }
+}
+
+function triggerRotateWithAxis(target, axis) {
+  const ctx = getTargetContext(target); if (!ctx.canEdit) return;
+  if (ctx.hiddenSet.has(ctx.selectedIdx)) spawnBlockOnBoard(ctx, ctx.selectedIdx);
+  ctx.blocks[ctx.selectedIdx].voxels = rotateVoxels(ctx.blocks[ctx.selectedIdx].voxels, axis);
+  autoDropBlocks(ctx.blocks, ctx.selectedIdx, ctx.hiddenSet);
+  ctx.setAxisPreview(axis); updateUI();
+  clearTimeout(axisFlashTimer[target]);
+  axisFlashTimer[target] = setTimeout(() => { ctx.setAxisPreview(null); render3DBoard(target); }, 900);
+}
+
+const formatColoredText = txt => txt.replace(/[青白緑赤黒黄]/g, ch => `<span class="color-dot ${COLOR_LABEL_CLASS[ch]}"></span>${ch}`);
+
+function getMyBlockDefs() {
+  return (gameState.mode === 'ONLINE' && gameState.onlineRole === 'GUEST') ? PC_BLOCKS_DEF : PLAYER_BLOCKS_DEF;
+}
+function getOppBlockDefs() {
+  return (gameState.mode === 'ONLINE' && gameState.onlineRole === 'GUEST') ? PLAYER_BLOCKS_DEF : PC_BLOCKS_DEF;
+}
+function getOppName() {
+  if (gameState.mode === 'ONLINE') return gameState.onlineRole === 'HOST' ? '相手(ゲスト)' : '相手(ホスト)';
+  return `PC(${(AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3]).name})`;
+}
+function getOppColorNames() {
+  return (gameState.mode === 'ONLINE' && gameState.onlineRole === 'GUEST') ? '赤・黒・黄' : '青・白・緑';
+}
+function getMyColorNames() {
+  return (gameState.mode === 'ONLINE' && gameState.onlineRole === 'GUEST') ? '青・白・緑' : '赤・黒・黄';
+}
+
+function updateLatestBanner(mode, tagText, htmlContent, showConfirmBtn = false) {
+  const box = $('latest-answer-box');
+  box.className = 'latest-answer-box' + (mode === 'pc' ? ' pc-turn-style' : mode === 'sys' ? ' sys-style' : '');
+  $('latest-tag').textContent = tagText;
+  $('latest-content').innerHTML = htmlContent;
+  $('latest-confirm-area').style.display = showConfirmBtn ? 'flex' : 'none';
+}
+
+function toggleBlockVisibility(target, blockIdx) {
+  const ctx = getTargetContext(target);
+  if (ctx.hiddenSet.has(blockIdx)) { if (ctx.canEdit) ctx.setSelectedIdx(blockIdx); spawnBlockOnBoard(ctx, blockIdx); }
+  else { ctx.hiddenSet.add(blockIdx); if (ctx.canEdit) ctx.setSelectedIdx(blockIdx); autoDropBlocks(ctx.blocks, -1, ctx.hiddenSet); }
+  updateUI();
+}
+
+function render3DColorBar(target) {
+  const ctx = getTargetContext(target), bar = $(ctx.colorBarId); if (!bar) return;
+  bar.innerHTML = '<span class="color-bar-label">ブロック表示切替:</span>';
+  ctx.blocks.forEach((b, idx) => {
+    const isHidden = ctx.hiddenSet.has(idx), isSelected = ctx.canEdit && (idx === ctx.selectedIdx);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn-3d-color-toggle ${b.colorClass} ${isHidden ? 'is-hidden' : ''} ${isSelected ? 'is-selected' : ''}`;
+    btn.textContent = isHidden ? `${b.label}を出す` : `${b.label}を消す`;
+    btn.onclick = () => toggleBlockVisibility(target, idx);
+    bar.appendChild(btn);
+  });
+}
+
+function rotate3DView(target, dir) { const ctx = getTargetContext(target); ctx.setViewAngle((ctx.viewAngle + dir + 4) % 4); render3DBoard(target); }
+
+function buildBoard3DSVG({ blocks, hiddenSet, angle, selectedIdx, targetName, highlightClues, selectable, axisPreview }) {
+  const transformXY = (x, y) => angle === 0 ? [x, y] : angle === 1 ? [2 - y, x] : angle === 2 ? [2 - x, 2 - y] : [y, 2 - x];
+  const invXY = (tx, ty) => angle === 0 ? [tx, ty] : angle === 1 ? [ty, 2 - tx] : angle === 2 ? [2 - tx, 2 - ty] : [2 - ty, tx];
+
+  let svg = '';
+  const minG = -0.14, maxG = 3.14;
+  const pBack = isoPt(minG, minG, 0), pRight = isoPt(maxG, minG, 0), pFront = isoPt(maxG, maxG, 0), pLeft = isoPt(minG, maxG, 0);
+  const pLeftBot = isoPt(minG, maxG, -BOARD_THICK), pFrontBot = isoPt(maxG, maxG, -BOARD_THICK), pRightBot = isoPt(maxG, minG, -BOARD_THICK);
+  const shadowPts = [[pBack[0], pBack[1] + 23], [pRight[0] + 5, pRight[1] + 23], [pFront[0], pFront[1] + 26], [pLeft[0] - 5, pLeft[1] + 23]];
+
+  svg += `<polygon points="${fmtPts(shadowPts)}" fill="rgba(0,0,0,0.65)"/>`;
+  svg += `<polygon points="${fmtPts([pLeft, pFront, pFrontBot, pLeftBot])}" fill="#475569" stroke="#94a3b8" stroke-width="1.3" stroke-linejoin="round"/>`;
+  svg += `<polygon points="${fmtPts([pFront, pRight, pRightBot, pFrontBot])}" fill="#334155" stroke="#94a3b8" stroke-width="1.3" stroke-linejoin="round"/>`;
+  svg += `<polygon points="${fmtPts([pBack, pRight, pFront, pLeft])}" fill="#1e293b" stroke="#cbd5e1" stroke-width="1.6" stroke-linejoin="round"/>`;
+
+  if (selectable) {
+    for (let ty = 0; ty < 3; ty++) for (let tx = 0; tx < 3; tx++) {
+      const [gx, gy] = invXY(tx, ty);
+      const cellPts = [isoPt(tx, ty, 0), isoPt(tx + 1, ty, 0), isoPt(tx + 1, ty + 1, 0), isoPt(tx, ty + 1, 0)];
+      svg += `<polygon class="base-cell-3d-clickable" points="${fmtPts(cellPts)}" fill="transparent" onclick="moveSelectedToCell('${targetName}', ${gx}, ${gy})"></polygon>`;
+    }
+  }
+
+  for (let i = 0; i <= 3; i++) {
+    const w = (i === 0 || i === 3) ? '1.8' : '1.3';
+    const v1 = isoPt(i, 0, 0), v2 = isoPt(i, 3, 0), h1 = isoPt(0, i, 0), h2 = isoPt(3, i, 0);
+    svg += `<line x1="${v1[0].toFixed(1)}" y1="${v1[1].toFixed(1)}" x2="${v2[0].toFixed(1)}" y2="${v2[1].toFixed(1)}" stroke="#94a3b8" stroke-width="${w}" pointer-events="none"/>`;
+    svg += `<line x1="${h1[0].toFixed(1)}" y1="${h1[1].toFixed(1)}" x2="${h2[0].toFixed(1)}" y2="${h2[1].toFixed(1)}" stroke="#94a3b8" stroke-width="${w}" pointer-events="none"/>`;
+  }
+
+  const cfg = VIEW_CONFIGS[angle];
+  const drawSideBadge = (egx, egy, ogx, ogy, letter, isFront) => {
+    const pe = isoPt(egx, egy, 0), po = isoPt(ogx, ogy, 0);
+    const bx = po[0], by = po[1] + (isFront ? BOARD_THICK * 0.65 : 0);
+    const asked = highlightClues && Boolean(gameState.sideClues[letter]);
+    const bg = asked ? '#0369a1' : (isFront ? '#0f172a' : '#1e293b');
+    const bd = asked ? '#38bdf8' : (isFront ? '#38bdf8' : '#64748b');
+    const tc = asked ? '#fef08a' : (isFront ? '#7dd3fc' : '#cbd5e1');
+    return `<line x1="${pe[0].toFixed(1)}" y1="${pe[1].toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${bd}" stroke-width="1.3" stroke-dasharray="${isFront ? 'none' : '2,2'}"/><rect x="${(bx - 11).toFixed(1)}" y="${(by - 9.5).toFixed(1)}" width="22" height="19" rx="4.5" fill="${bg}" stroke="${bd}" stroke-width="1.4"/><text x="${bx.toFixed(1)}" y="${(by + 4).toFixed(1)}" text-anchor="middle" fill="${tc}" font-size="11.5" font-weight="900">${letter}</text>`;
+  };
+  [0.5, 1.5, 2.5].forEach((ty, i) => { svg += drawSideBadge(3, ty, 3.58, ty, cfg.backRight[i], false); });
+
+  const counts = new Map(), rawVoxels = [];
+  blocks.forEach((b, blockIdx) => {
+    if (hiddenSet?.has(blockIdx)) return;
+    const pal = BLOCK_PALETTE[b.id] || BLOCK_PALETTE.blue;
+    for (const [vx, vy, vz] of b.voxels) {
+      const gx = b.x + vx, gy = b.y + vy, gz = b.z + vz, key = `${gx},${gy},${gz}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+      rawVoxels.push({ gx, gy, gz, key, pal, blockIdx });
+    }
+  });
+
+  let hasOut = false, hasOvl = false;
+  const allVoxels = rawVoxels.map(it => {
+    const isOut = it.gx < 0 || it.gx > 2 || it.gy < 0 || it.gy > 2 || it.gz < 0 || it.gz > 2;
+    const isOverlap = (counts.get(it.key) || 0) > 1;
+    if (isOut) hasOut = true;
+    if (isOverlap) hasOvl = true;
+    const [tx, ty] = transformXY(it.gx, it.gy);
+    return { ...it, tx, ty, z: it.gz, isOut, isOverlap };
+  }).sort((a, b) => (a.tx + a.ty) - (b.tx + b.ty) || a.z - b.z || a.blockIdx - b.blockIdx);
+
+  for (const v of allVoxels) {
+    const isSel = selectable && (v.blockIdx === selectedIdx), isErr = v.isOut || v.isOverlap;
+    const sc = isErr ? '#ff2a5f' : (isSel ? '#fef08a' : v.pal.stroke);
+    const sw = isErr ? '2.4' : (isSel ? '2.2' : '1.1');
+    const dash = v.isOut ? 'stroke-dasharray="4,2.5"' : '';
+    const zB = v.z * ISO_DZ, zT = (v.z + 1) * ISO_DZ;
+    const b10 = isoPt(v.tx + 1, v.ty, zB), b11 = isoPt(v.tx + 1, v.ty + 1, zB), b01 = isoPt(v.tx, v.ty + 1, zB);
+    const t00 = isoPt(v.tx, v.ty, zT), t10 = isoPt(v.tx + 1, v.ty, zT), t11 = isoPt(v.tx + 1, v.ty + 1, zT), t01 = isoPt(v.tx, v.ty + 1, zT);
+    const tc = isoPt(v.tx + 0.5, v.ty + 0.5, zT);
+    const lf = fmtPts([t01, t11, b11, b01]), rf = fmtPts([t11, t10, b10, b11]), tf = fmtPts([t00, t10, t11, t01]);
+
+    if (v.isOut) {
+      svg += `<polygon points="${fmtPts([isoPt(v.tx, v.ty, 0), isoPt(v.tx + 1, v.ty, 0), isoPt(v.tx + 1, v.ty + 1, 0), isoPt(v.tx, v.ty + 1, 0)])}" fill="rgba(239,68,68,0.28)" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3,2" pointer-events="none"/>`;
+    } else if (v.z === 0) {
+      svg += `<polyline points="${fmtPts([b01, b11, b10])}" fill="none" stroke="rgba(0,0,0,0.75)" stroke-width="2.4" stroke-linejoin="round" pointer-events="none"/>`;
+    }
+
+    svg += selectable ? `<g class="voxel-3d-clickable" onpointerdown="startDrag3DBlock(event, '${targetName}', ${v.blockIdx})">` : `<g>`;
+    svg += `<polygon points="${lf}" fill="${v.pal.left}" stroke="${sc}" stroke-width="${sw}" ${dash} stroke-linejoin="round"/><polygon points="${rf}" fill="${v.pal.right}" stroke="${sc}" stroke-width="${sw}" ${dash} stroke-linejoin="round"/><polygon points="${tf}" fill="${v.pal.top}" stroke="${sc}" stroke-width="${sw}" ${dash} stroke-linejoin="round"/>`;
+    if (isErr) {
+      svg += `<polygon points="${lf}" fill="#ef4444" fill-opacity="0.26" pointer-events="none"/><polygon points="${rf}" fill="#dc2626" fill-opacity="0.26" pointer-events="none"/><polygon points="${tf}" fill="#f87171" fill-opacity="0.26" pointer-events="none"/><circle cx="${tc[0].toFixed(1)}" cy="${tc[1].toFixed(1)}" r="7.5" fill="#dc2626" stroke="#fef08a" stroke-width="1.4" pointer-events="none"/><text x="${tc[0].toFixed(1)}" y="${(tc[1] + 3.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="900" pointer-events="none">${v.isOut ? '!' : '×'}</text>`;
+    }
+    svg += `</g>`;
+  }
+
+  if (selectable && axisPreview && !hiddenSet?.has(selectedIdx)) {
+    const sel = allVoxels.filter(v => v.blockIdx === selectedIdx);
+    if (sel.length > 0) {
+      const cx = sel.reduce((s, v) => s + v.tx + 0.5, 0) / sel.length;
+      const cy = sel.reduce((s, v) => s + v.ty + 0.5, 0) / sel.length;
+      const cz = sel.reduce((s, v) => s + (v.z + 0.5) * ISO_DZ, 0) / sel.length;
+      if (axisPreview === 'z') {
+        const pB = isoPt(cx, cy, -4), pT = isoPt(cx, cy, 3 * ISO_DZ + 14);
+        svg += `<g pointer-events="none"><line x1="${pB[0].toFixed(1)}" y1="${pB[1].toFixed(1)}" x2="${pT[0].toFixed(1)}" y2="${pT[1].toFixed(1)}" stroke="#020617" stroke-width="6" stroke-linecap="round"/><line x1="${pB[0].toFixed(1)}" y1="${pB[1].toFixed(1)}" x2="${pT[0].toFixed(1)}" y2="${pT[1].toFixed(1)}" stroke="#38bdf8" stroke-width="3.2" stroke-dasharray="5,3"/><circle cx="${pB[0].toFixed(1)}" cy="${pB[1].toFixed(1)}" r="5" fill="#38bdf8" stroke="#020617" stroke-width="1.8"/><circle cx="${pT[0].toFixed(1)}" cy="${pT[1].toFixed(1)}" r="5.5" fill="#38bdf8" stroke="#fff" stroke-width="1.8"/><ellipse cx="${pT[0].toFixed(1)}" cy="${(pT[1] + 8).toFixed(1)}" rx="15" ry="7.5" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-dasharray="4,2"/><rect x="${(pT[0] - 36).toFixed(1)}" y="${(pT[1] - 21).toFixed(1)}" width="72" height="15" rx="4" fill="#020617" stroke="#38bdf8" stroke-width="1.3"/><text x="${pT[0].toFixed(1)}" y="${(pT[1] - 10).toFixed(1)}" text-anchor="middle" fill="#7dd3fc" font-size="9.5" font-weight="900">水平回転軸 ↻</text></g>`;
+      } else if (axisPreview === 'x') {
+        const [dtx, dty] = (angle % 2 === 0) ? [1.55, 0] : [0, 1.55];
+        const pS = isoPt(cx - dtx, cy - dty, cz), pE = isoPt(cx + dtx, cy + dty, cz), pM = isoPt(cx, cy, cz);
+        svg += `<g pointer-events="none"><line x1="${pS[0].toFixed(1)}" y1="${pS[1].toFixed(1)}" x2="${pE[0].toFixed(1)}" y2="${pE[1].toFixed(1)}" stroke="#020617" stroke-width="7" stroke-linecap="round"/><line x1="${pS[0].toFixed(1)}" y1="${pS[1].toFixed(1)}" x2="${pE[0].toFixed(1)}" y2="${pE[1].toFixed(1)}" stroke="#f59e0b" stroke-width="3.8" stroke-dasharray="5,3"/><ellipse cx="${pM[0].toFixed(1)}" cy="${pM[1].toFixed(1)}" rx="13" ry="15" fill="none" stroke="#020617" stroke-width="4"/><ellipse cx="${pM[0].toFixed(1)}" cy="${pM[1].toFixed(1)}" rx="13" ry="15" fill="none" stroke="#fef08a" stroke-width="2.4" stroke-dasharray="4,2.5"/><circle cx="${pS[0].toFixed(1)}" cy="${pS[1].toFixed(1)}" r="6" fill="#f59e0b" stroke="#fff" stroke-width="2"/><circle cx="${pE[0].toFixed(1)}" cy="${pE[1].toFixed(1)}" r="6" fill="#f59e0b" stroke="#fff" stroke-width="2"/><rect x="${(pE[0] - 41).toFixed(1)}" y="${(pE[1] - 24).toFixed(1)}" width="82" height="16" rx="4" fill="#020617" stroke="#f59e0b" stroke-width="1.5"/><text x="${pE[0].toFixed(1)}" y="${(pE[1] - 12.5).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="900">縦回転軸 (L-D) ↕</text></g>`;
+      } else if (axisPreview === 'y') {
+        const [dtx, dty] = (angle % 2 === 0) ? [0, 1.55] : [1.55, 0];
+        const pS = isoPt(cx - dtx, cy - dty, cz), pE = isoPt(cx + dtx, cy + dty, cz), pM = isoPt(cx, cy, cz);
+        svg += `<g pointer-events="none"><line x1="${pS[0].toFixed(1)}" y1="${pS[1].toFixed(1)}" x2="${pE[0].toFixed(1)}" y2="${pE[1].toFixed(1)}" stroke="#020617" stroke-width="7" stroke-linecap="round"/><line x1="${pS[0].toFixed(1)}" y1="${pS[1].toFixed(1)}" x2="${pE[0].toFixed(1)}" y2="${pE[1].toFixed(1)}" stroke="#f43f5e" stroke-width="3.8" stroke-dasharray="5,3"/><ellipse cx="${pM[0].toFixed(1)}" cy="${pM[1].toFixed(1)}" rx="13" ry="15" fill="none" stroke="#020617" stroke-width="4"/><ellipse cx="${pM[0].toFixed(1)}" cy="${pM[1].toFixed(1)}" rx="13" ry="15" fill="none" stroke="#fef08a" stroke-width="2.4" stroke-dasharray="4,2.5"/><circle cx="${pS[0].toFixed(1)}" cy="${pS[1].toFixed(1)}" r="6" fill="#ff2e63" stroke="#fff" stroke-width="2"/><circle cx="${pE[0].toFixed(1)}" cy="${pE[1].toFixed(1)}" r="6" fill="#ff2e63" stroke="#fff" stroke-width="2"/><rect x="${(pE[0] - 41).toFixed(1)}" y="${(pE[1] - 24).toFixed(1)}" width="82" height="16" rx="4" fill="#020617" stroke="#ff2e63" stroke-width="1.5"/><text x="${pE[0].toFixed(1)}" y="${(pE[1] - 12.5).toFixed(1)}" text-anchor="middle" fill="#fda4af" font-size="9.5" font-weight="900">縦回転軸 (A-I) ↕</text></g>`;
+      }
+    }
+  }
+
+  [2.5, 1.5, 0.5].forEach((ty, i) => { svg += drawSideBadge(0, ty, -0.62, ty, cfg.frontLeft[i], true); });
+  [2.5, 1.5, 0.5].forEach((tx, i) => { svg += drawSideBadge(tx, 3, tx, 3.62, cfg.frontRight[i], true); });
+
+  if (hasOut || hasOvl) {
+    const wp = []; if (hasOut) wp.push('⚠️ 枠外はみ出し(!)'); if (hasOvl) wp.push('⚠️ 重なり発生(×)');
+    svg += `<rect x="-126" y="-69" width="252" height="20" rx="5" fill="rgba(185,28,28,0.92)" stroke="#fef08a" stroke-width="1.3" pointer-events="none"/><text x="0" y="-55.5" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="900" pointer-events="none">${wp.join(' ／ ')}</text>`;
+  }
+  return { svg: `<svg viewBox="-138 -74 276 218" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`, desc: cfg.desc };
+}
+
+function render3DBoard(target) {
+  const ctx = getTargetContext(target);
+  render3DColorBar(target);
+  const el = $(ctx.boardId), cap = $(ctx.captionId);
+  if (!el) return;
+  const res = buildBoard3DSVG({ blocks: ctx.blocks, hiddenSet: ctx.hiddenSet, angle: ctx.viewAngle, selectedIdx: ctx.selectedIdx, targetName: target, highlightClues: !ctx.isMy, selectable: ctx.canEdit, axisPreview: ctx.axisPreview });
+  el.innerHTML = res.svg;
+  if (cap) cap.textContent = res.desc;
+}
+
+function createIsometricSVG(voxels, colorId) {
+  const pal = BLOCK_PALETTE[colorId] || BLOCK_PALETTE.blue, dx = 15, dy = 8.5, dz = 17;
+  const sorted = [...voxels].sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[2] - b[2]), pts = [];
+  const cubes = sorted.map(([x, y, z]) => {
+    const cx = (x - y) * dx, cy = (x + y) * dy - z * dz;
+    const top = [[cx, cy - dy], [cx + dx, cy], [cx, cy + dy], [cx - dx, cy]];
+    const left = [[cx - dx, cy], [cx, cy + dy], [cx, cy + dy + dz], [cx - dx, cy + dz]];
+    const right = [[cx, cy + dy], [cx + dx, cy], [cx + dx, cy + dz], [cx, cy + dy + dz]];
+    pts.push(...top, ...left, ...right);
+    return { top, left, right };
+  });
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs) - 8, minY = Math.min(...ys) - 8, w = Math.max(...xs) - minX + 8, h = Math.max(...ys) - minY + 8;
+  const inner = cubes.map(c => `<polygon points="${fmtPts(c.left)}" fill="${pal.left}" stroke="${pal.stroke}" stroke-width="1"/><polygon points="${fmtPts(c.right)}" fill="${pal.right}" stroke="${pal.stroke}" stroke-width="1"/><polygon points="${fmtPts(c.top)}" fill="${pal.top}" stroke="${pal.stroke}" stroke-width="1"/>`).join('');
+  return `<svg viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+}
+
+function renderQuestionArena() {
+  const container = $('question-grid');
+  container.innerHTML = '';
+  for (const row of QUESTION_LAYOUT) {
+    for (const item of row) {
+      if (item === null) container.appendChild(document.createElement('div'));
+      else if (typeof item === 'string') {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'side-btn';
+        const clue = gameState.sideClues[item];
+        if (clue) {
+          btn.classList.add('asked-side');
+          const dots = clue.split(' / ').map((p, idx) => `<span class="mini-tier-dot ${COLOR_LABEL_CLASS[p.split(':')[1] || 'なし'] || 'mini-tier-none'}" title="${idx + 1}段目"></span>`).join('');
+          btn.innerHTML = `<span class="side-letter-top">${item}</span><div class="side-dots-row">${dots}</div>`;
+        } else btn.textContent = item;
+        btn.disabled = gameState.phase !== 'PLAYER_TURN';
+        btn.onclick = () => handlePlayerQuestion('SIDE', item);
+        container.appendChild(btn);
+      } else {
+        const cellNum = item, cell = document.createElement('div');
+        cell.className = 'cell'; cell.innerHTML = `<span class="cell-num">${cellNum}</span>`;
+        const topClue = gameState.topClues[cellNum];
+        if (topClue) {
+          cell.classList.add('asked-cell');
+          const badge = document.createElement('div');
+          if (topClue.includes('なし')) { badge.className = 'top-clue-badge top-clue-empty'; badge.innerHTML = '<span class="empty-x">✖</span><span class="empty-txt">なし</span>'; }
+          else { const [tier, col] = topClue.split('・'); badge.className = `top-clue-badge ${COLOR_LABEL_CLASS[col] || 'c-blue'}`; badge.innerHTML = `<span class="top-clue-tier">${tier}</span><span class="top-clue-color-name">${col}</span>`; }
+          cell.appendChild(badge);
+        } else cell.innerHTML += '<div class="top-clue-unasked">質問する</div>';
+        cell.onclick = () => { if (gameState.phase === 'PLAYER_TURN') handlePlayerQuestion('TOP', cellNum); };
+        container.appendChild(cell);
+      }
+    }
+  }
+  const summaryBox = $('side-clues-summary'), chips = $('side-clues-chips');
+  const askedSides = SIDE_LETTERS.filter(ch => gameState.sideClues[ch]);
+  summaryBox.style.display = askedSides.length ? 'block' : 'none';
+  $('side-clues-title-text').textContent = `🔍 側面（A〜L）で判明した${gameState.mode === 'ONLINE' ? '相手' : 'PC'}の答え`;
+  chips.innerHTML = askedSides.map(ch => `<div class="side-clue-chip"><strong>${ch}:</strong> <span>${formatColoredText(gameState.sideClues[ch].replace(/1段:|2段:|3段:/g, ''))}</span></div>`).join('');
+}
+
+function renderShapeCatalog() {
+  $('catalog-grid').innerHTML = [
+    { name: '大L字（4マス）', sub: 'あなた:赤 / PC:青', vox: BASE_SHAPES.L4, color: 'red' },
+    { name: '角型（3マス）', sub: 'あなた:黒 / PC:白', vox: BASE_SHAPES.V3, color: 'white' },
+    { name: '棒型（2マス）', sub: 'あなた:黄 / PC:緑', vox: BASE_SHAPES.I2, color: 'yellow' }
+  ].map(it => `<div class="catalog-item">${createIsometricSVG(it.vox, it.color)}<span>${it.name}</span><small>${it.sub}</small></div>`).join('');
+}
+
+function renderPcAnswerList() {
+  const listEl = $('opp-bullet-list');
+  $('opp-bullet-count').textContent = `${gameState.pcAnswerHistory.length}件`;
+  listEl.innerHTML = gameState.pcAnswerHistory.length
+    ? gameState.pcAnswerHistory.map(it => `<li><span class="opp-bullet-q">${it.label}</span>： <span>${formatColoredText(it.answer)}</span></li>`).join('')
+    : '<li class="opp-bullet-empty">まだPCの回答はありません（左の質問フィールドを押すとここに箇条書きで記録されます）</li>';
+  listEl.scrollTop = listEl.scrollHeight;
+}
+
+function recordPcAnswerBullet(key, label, answer) {
+  gameState.pcAnswerHistory = gameState.pcAnswerHistory.filter(item => item.key !== key);
+  gameState.pcAnswerHistory.push({ key, label, answer });
+  renderPcAnswerList();
+}
+
+function addLog(text, type = 'sys', ansHighlight = null) {
+  const list = $('log-list'), item = document.createElement('div');
+  item.className = `log-item ${type}`;
+  if (ansHighlight) {
+    const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    item.innerHTML = esc.replace(`【${ansHighlight}】`, `<span class="log-ans-highlight">【${ansHighlight}】</span>`);
+  } else item.textContent = text;
+  list.prepend(item);
+  $('log-count-badge').textContent = `(${list.children.length}件)`;
+}
+
+function selectAiLevel(lv) {
+  gameState.aiLevel = lv;
+  const lvName = AI_LEVEL_CONFIG[lv].name;
+  document.querySelectorAll('#ai-level-selector .btn-lv').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.lv) === lv));
+  $('lv-desc-text').textContent = AI_LEVEL_CONFIG[lv].desc;
+  $('stat-ai-lv').textContent = lvName;
+  $('header-ai-lv').textContent = `vs ${lvName}`;
+  $('q-board-lv-tag').textContent = `vs ${lvName}`;
+}
+
+function selectFirstTurn(order) {
+  gameState.firstTurnOrder = order;
+  document.querySelectorAll('#turn-order-selector .btn-choice').forEach(btn => btn.classList.toggle('active', btn.dataset.order === order));
+}
+
+function setMyBoardCollapsed(c) {
+  gameState.myBoardCollapsed = c;
+  $('my-setup-card').classList.toggle('collapsed', c);
+  $('btn-toggle-my-board').textContent = c ? '▼ 自分の配置を開く' : '▲ 自分の配置を折りたたむ';
+}
+
+function setLogCollapsed(c) {
+  gameState.logCollapsed = c;
+  $('log-panel-box').classList.toggle('collapsed', c);
+  $('btn-toggle-log').textContent = c ? '▼ 進行ログを開く' : '▲ 進行ログを折りたたむ';
+}
+
+function updateUI() {
+  render3DBoard('my');
+  renderQuestionArena();
+  render3DBoard('guess');
+
+  const isOnline = gameState.mode === 'ONLINE';
+  $('my-board-header-title').textContent = `🛡️ あなたの秘密の配置（${getMyColorNames()}）`;
+  $('opp-bullet-title-text').textContent = `📋 ${isOnline ? '相手' : 'PC'}の回答履歴（判明したヒント一覧）`;
+
+  const myVal = validatePlacement(gameState.myBlocks, gameState.myHiddenBlocks);
+  const myBadge = $('your-valid-badge'), confirmBtn = $('btn-confirm-setup'), toggleBtn = $('btn-toggle-my-board');
+  if (gameState.phase === 'SETUP') {
+    $('my-controls').style.display = 'block'; $('shape-catalog').style.display = 'none'; toggleBtn.style.display = 'none';
+    $('ai-level-selector').style.display = isOnline ? 'none' : 'flex';
+    $('turn-order-selector').style.display = isOnline ? 'none' : 'flex';
+    if (isOnline && !gameState.roomId) {
+      myBadge.textContent = '📡 上のパネルでルーム作成または参加してください';
+      myBadge.style.color = 'var(--warn)';
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'ルーム接続後に開始できます';
+    } else if (isOnline && gameState.onlineReadyMe) {
+      myBadge.textContent = '⏳ 相手の配置完了を待っています...';
+      myBadge.style.color = '#6ee7b7';
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = '準備完了済（相手待ち）';
+    } else {
+      myBadge.textContent = myVal.valid ? '✅ 配置OK！対戦を開始できます' : `⚠️ ${myVal.reason}`;
+      myBadge.style.color = myVal.valid ? 'var(--success)' : 'var(--warn)';
+      confirmBtn.disabled = !myVal.valid;
+      confirmBtn.textContent = isOnline ? '✅ この配置で準備完了！' : 'この配置で対戦開始！';
+    }
+  } else {
+    $('my-controls').style.display = 'none'; $('shape-catalog').style.display = 'block'; toggleBtn.style.display = 'inline-block';
+    myBadge.textContent = '🔒 配置ロック済（折りたたみ可）'; myBadge.style.color = 'var(--accent)';
+  }
+
+  const guessVal = validatePlacement(gameState.guessBlocks, gameState.guessHiddenBlocks);
+  const isSame = guessVal.valid && gameState.previousFailedGuess && isExactMatch(gameState.guessBlocks, gameState.previousFailedGuess);
+  const declareBtn = $('btn-declare');
+  if (gameState.phase === 'PLAYER_TURN') {
+    if (!guessVal.valid) { declareBtn.disabled = true; declareBtn.textContent = `回答宣言 (${guessVal.reason})`; }
+    else if (isSame)     { declareBtn.disabled = true; declareBtn.textContent = '⚠️ 前回と同じ配置です（ブロックを動かしてください）'; }
+    else                 { declareBtn.disabled = false; declareBtn.textContent = '🎯 この推理配置で回答宣言する！'; }
+  } else if (gameState.phase === 'GAMEOVER') {
+    declareBtn.disabled = true; declareBtn.textContent = gameState.pcRevealed ? '🔓 相手の実際の配置を上の3Dビューに表示中' : '対戦終了';
+  } else {
+    declareBtn.disabled = true; declareBtn.textContent = 'この推理配置で回答宣言する！';
+  }
+
+  $('you-miss').textContent = gameState.youMiss;
+  $('pc-miss').textContent = gameState.pcMiss;
+  $('stat-wins').textContent = gameState.stats.wins;
+  $('stat-losses').textContent = gameState.stats.losses;
+  $('stat-total-miss').textContent = gameState.stats.totalMiss;
+}
+
+function revealPcBoard(title = '🔓 相手の実際の配置（2回誤答により公開）') {
+  gameState.pcRevealed = true;
+  gameState.guessHiddenBlocks.clear();
+  gameState.guessAxisPreview = null;
+  gameState.guessBlocks = gameState.pcBlocks.map(b => ({ ...b, voxels: cloneVoxels(b.voxels) }));
+  $('guess-board-main-title').textContent = `🔓 相手の実際の配置（${getOppColorNames()}の正解）`;
+  $('guess-board-sub-hint').textContent = '視点回転や色ボタンで相手の配置を確認できます';
+  $('guess-zone-badge').textContent = '相手の正解配置';
+  $('guess-zone-sub').textContent = '対戦終了（相手の実際の配置を公開）';
+  $('guess-3d-title').textContent = title;
+  $('guess-3d-viewer-box').classList.add('revealed-theme');
+}
+
+function handlePlayerQuestion(type, target) {
+  if (gameState.phase !== 'PLAYER_TURN') return;
+  if (gameState.mode === 'ONLINE') {
+    sendOnlineQuestion(type, target);
+    return;
+  }
+  const lvName = (AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3]).name;
+  if (type === 'TOP') {
+    const qIdx = target - 1;
+    const pcAns = getTopAnswer(gameState.pcBlocks, target);
+    gameState.topClues[target] = pcAns;
+    // プレイヤー側の候補推移もAIが追跡（情報漏洩計算用）
+    const actualCode = gameState.pcCompiled.answers[qIdx];
+    gameState.playerPerspectivePcCands = gameState.playerPerspectivePcCands.filter(c => c.answers[qIdx] === actualCode);
+
+    const disp = pcAns.includes('なし') ? `✖ ${pcAns}` : pcAns;
+    recordPcAnswerBullet(`TOP_${target}`, `上面「${target}」`, disp);
+    addLog(`【あなたの質問】上面「${target}」は？ → PC(${lvName})の答え：【${disp}】`, 'you', disp);
+    updateLatestBanner('you', `📡 PC(${lvName})の答え（確認中）`, `<span>上面「${target}」</span> ➔ <span class="ans-pill opp-ans"><span class="opp-badge-mini">PCの答え</span> ${formatColoredText(disp)}</span>`, true);
+  } else {
+    const sIdx = 9 + SIDE_LETTERS.indexOf(target);
+    const pcAns = getSideAnswer(gameState.pcBlocks, target), yourAns = getSideAnswer(gameState.myBlocks, target);
+    gameState.sideClues[target] = pcAns;
+    recordPcAnswerBullet(`SIDE_${target}`, `側面「${target}」`, pcAns);
+    // 高速インデックスフィルタリング
+    const yourCode = gameState.myCompiled.answers[sIdx];
+    const pcCode = gameState.pcCompiled.answers[sIdx];
+    gameState.pcCandidates = gameState.pcCandidates.filter(c => c.answers[sIdx] === yourCode);
+    gameState.playerPerspectivePcCands = gameState.playerPerspectivePcCands.filter(c => c.answers[sIdx] === pcCode);
+
+    addLog(`【あなたの質問】側面「${target}」は？ → PC(${lvName})の答え：【${pcAns}】 / あなた：【${yourAns}】`, 'you', pcAns);
+    updateLatestBanner('you', `📡 PC(${lvName})の答え（確認中）`, `<span>側面「${target}」</span> ➔ <span class="ans-pill opp-ans"><span class="opp-badge-mini">PCの答え</span> ${formatColoredText(pcAns)}</span> <span class="ans-pill you-ans">あなた：${yourAns}</span>`, true);
+  }
+  playCueSound('ANSWER');
+  gameState.phase = 'WAITING_CONFIRM';
+  $('status-msg').textContent = `【確認待ち・vs ${lvName}】推理フィールドを整理したら「OK（次へ進む）」を押してください`;
+  updateUI();
+}
+
+/* =========================================================================
+   強化版：PC思考ルーチン（全候補完全探索・情報秘匿・終盤勝負判定）
+   ========================================================================= */
+function runPcTurn() {
+  if (gameState.phase !== 'PC_TURN') return;
+  const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
+  const cands = gameState.pcCandidates.length ? gameState.pcCandidates : gameState.allPlayerPatterns;
+  const playerRemaining = gameState.playerPerspectivePcCands.length;
+
+  // 1. 回答宣言の判断
+  // 確定(1通り)なら即宣言。さらに上位AIは「プレイヤー側の残り候補が少なく、次ターンに当てられそう」な場合、勝負宣言に出る
+  let effectiveThreshold = cfg.declareThreshold;
+  if (gameState.aiLevel >= 4 && playerRemaining <= 3 && cands.length <= 4) {
+    effectiveThreshold = Math.max(effectiveThreshold, 4); // 相手が王手状態ならリスクを取って先制宣言
+  }
+  // 誤答1回済みの場合は慎重に（Lv.5の切羽詰まった状況以外は確定するまで待つ）
+  if (gameState.pcMiss >= 1 && playerRemaining > 2) {
+    effectiveThreshold = 1;
+  }
+
+  if (cands.length <= effectiveThreshold && Math.random() < cfg.declareChance) {
+    // 複数候補がある場合、最も「それらしい（他の候補と特徴が被る＝重心に近い）」配置を選ぶ
+    let pickObj = cands[0];
+    if (cands.length > 1) {
+      let bestSim = -1;
+      for (const cand of cands) {
+        let sim = 0;
+        for (const other of cands) {
+          for (let i = 0; i < 27; i++) if (cand.cells[i] === other.cells[i]) sim++;
+        }
+        if (sim > bestSim) { bestSim = sim; pickObj = cand; }
+      }
+    }
+    const pick = pickObj.blocks;
+    addLog(`【PCの回答宣言】${cfg.name}のPCがあなたの配置を特定し、回答宣言を行いました！`, 'pc');
+    if (isExactMatch(pick, gameState.myBlocks)) {
+      gameState.phase = 'GAMEOVER';
+      gameState.stats.losses++;
+      playCueSound('LOSE');
+      $('status-msg').textContent = `💀 敗北！${cfg.name}のPCにあなたの配置を完全に見破られました！`;
+      updateLatestBanner('sys', `💀 決着（vs ${cfg.name}）`, 'PCがあなたのブロック配置を完全に見破りました！', false);
+      addLog(`💀 PC(${cfg.name})の回答宣言が完全一致！あなたの敗北です。`, 'sys');
+    } else {
+      gameState.pcMiss++;
+      gameState.pcCandidates = gameState.pcCandidates.filter(c => !isExactMatch(c.blocks, pick));
+      if (gameState.pcMiss >= 2) {
+        gameState.phase = 'GAMEOVER';
+        gameState.stats.wins++;
+        playCueSound('WIN');
+        $('status-msg').textContent = `🎉 勝利！${cfg.name}のPCが2回誤答したためあなたの勝ちです！（PCの配置を公開しました）`;
+        updateLatestBanner('sys', `🎉 決着（vs ${cfg.name}）`, 'PCが2回誤答したため、あなたの勝利です！右の3DビューにPCの配置を公開しました', false);
+        addLog(`🎉 PC(${cfg.name})が2回目の誤答により自滅！あなたの勝利です！`, 'sys');
+        revealPcBoard('🔓 PCの実際の配置（2回誤答により公開）');
+      } else {
+        playCueSound('WARN');
+        addLog(`⚠️ PC(${cfg.name})の回答宣言は不正解でした！（PC誤答1回目）`, 'pc');
+        updateLatestBanner('pc', `⚠️ PC(${cfg.name})の誤答（1回目）`, 'PCの回答宣言は外れました！（PC誤答 1/2回目）あなたのターンです。', false);
+        gameState.phase = 'PLAYER_TURN';
+        $('status-msg').textContent = `【あなたのターン・vs ${cfg.name}】質問フィールドを押すか回答宣言してください`;
+      }
+    }
+    updateUI();
+    return;
+  }
+
+  // 2. 質問の選択（未質問リスト作成）
+  const allQ = [];
+  for (let i = 1; i <= 9; i++) if (!gameState.pcAskedQuestions.has(`TOP_${i}`)) allQ.push({ type: 'TOP', target: i, key: `TOP_${i}`, qIdx: i - 1 });
+  for (let s = 0; s < SIDE_LETTERS.length; s++) {
+    const ch = SIDE_LETTERS[s];
+    if (!gameState.pcAskedQuestions.has(`SIDE_${ch}`)) allQ.push({ type: 'SIDE', target: ch, key: `SIDE_${ch}`, qIdx: 9 + s });
+  }
+  if (!allQ.length) { gameState.phase = 'PLAYER_TURN'; updateUI(); return; }
+
+  let bestQ = allQ[0], bestScore = -1e9;
+  const sample = cands.length > cfg.poolSize ? [...cands].sort(() => Math.random() - 0.5).slice(0, cfg.poolSize) : cands;
+  const n = sample.length;
+  const pCands = gameState.playerPerspectivePcCands;
+  const pTotal = Math.max(1, pCands.length);
+
+  for (const q of allQ) {
+    const qIdx = q.qIdx;
+    // (A) PCが得られる情報量（シャノンエントロピー＆最悪バケットサイズ）
+    const counts = new Map();
+    for (let i = 0; i < n; i++) {
+      const a = sample[i].answers[qIdx];
+      counts.set(a, (counts.get(a) || 0) + 1);
+    }
+    let entropy = 0, worstBucket = 0;
+    for (const cnt of counts.values()) {
+      const p = cnt / n;
+      entropy -= p * Math.log2(p);
+      if (cnt > worstBucket) worstBucket = cnt;
+    }
+
+    // (B) 情報秘匿ペナルティ：側面質問の場合、PC自身の答えもプレイヤーに公開されるため
+    //     「プレイヤーの残り候補がどれだけ減ってしまうか」を厳密に計算してペナルティ化！
+    let leakPenalty = 0;
+    if (q.type === 'SIDE' && cfg.leakWeight > 0) {
+      if (gameState.sideClues[q.target]) {
+        // すでにプレイヤーがその側面を質問済みなら、PC側の追加情報漏洩はゼロ！むしろ大チャンス
+        leakPenalty = -0.35;
+      } else if (pTotal > 1) {
+        const myActualAns = gameState.pcCompiled.answers[qIdx];
+        let pMatchCount = 0;
+        for (let i = 0; i < pCands.length; i++) {
+          if (pCands[i].answers[qIdx] === myActualAns) pMatchCount++;
+        }
+        // プレイヤーが得られる情報ビット数: log2(pTotal / pMatchCount)
+        const leakedBits = Math.log2(pTotal / Math.max(1, pMatchCount));
+        leakPenalty = leakedBits * cfg.leakWeight;
+      }
+    }
+
+    // (C) ミニマックス評価（最悪ケースでも候補がしっかり減る質問を優遇）
+    const minimaxBonus = gameState.aiLevel >= 4 ? (1.0 - worstBucket / n) * 0.9 : 0;
+    // (D) 1手で完全特定できる質問があれば最優先ボーナス
+    const solveBonus = (worstBucket === 1 && n > 1 && gameState.aiLevel >= 3) ? 3.0 : 0;
+
+    const noise = gameState.aiLevel >= 5 ? (Math.random() * 0.02) : (Math.random() * (0.45 / gameState.aiLevel));
+    const sc = entropy * cfg.entropyWeight + minimaxBonus + solveBonus - leakPenalty + noise;
+
+    if (sc > bestScore) { bestScore = sc; bestQ = q; }
+  }
+
+  gameState.pcAskedQuestions.add(bestQ.key);
+  playCueSound('PC');
+
+  if (bestQ.type === 'TOP') {
+    const yourAns = getTopAnswer(gameState.myBlocks, bestQ.target);
+    const actualCode = gameState.myCompiled.answers[bestQ.qIdx];
+    gameState.pcCandidates = gameState.pcCandidates.filter(c => c.answers[bestQ.qIdx] === actualCode);
+    addLog(`【PCの質問】上面「${bestQ.target}」は？ → あなたの自動回答：【${yourAns}】`, 'pc', yourAns);
+    updateLatestBanner('pc', `🤖 PCの質問（${cfg.name}）`, `<span>PCが上面「${bestQ.target}」を質問</span> ➔ <span class="ans-pill you-ans">あなたの回答：${yourAns}</span>`, false);
+  } else {
+    const yourAns = getSideAnswer(gameState.myBlocks, bestQ.target);
+    const pcAns = getSideAnswer(gameState.pcBlocks, bestQ.target);
+    const yourCode = gameState.myCompiled.answers[bestQ.qIdx];
+    const pcCode = gameState.pcCompiled.answers[bestQ.qIdx];
+    gameState.pcCandidates = gameState.pcCandidates.filter(c => c.answers[bestQ.qIdx] === yourCode);
+    gameState.playerPerspectivePcCands = gameState.playerPerspectivePcCands.filter(c => c.answers[bestQ.qIdx] === pcCode);
+    gameState.sideClues[bestQ.target] = pcAns;
+    recordPcAnswerBullet(`SIDE_${bestQ.target}`, `側面「${bestQ.target}」(PC質問)`, pcAns);
+    addLog(`【PCの質問】側面「${bestQ.target}」は？ → PCの答え：【${pcAns}】 / あなた：【${yourAns}】`, 'pc', pcAns);
+    updateLatestBanner('pc', `🤖 PCの質問（${cfg.name}・側面ヒント獲得）`, `<span>側面「${bestQ.target}」</span> ➔ <span class="ans-pill opp-ans"><span class="opp-badge-mini">PCの答え</span> ${formatColoredText(pcAns)}</span> <span class="ans-pill you-ans">あなた：${yourAns}</span>`, false);
+  }
+
+  gameState.phase = 'PLAYER_TURN';
+  $('status-msg').textContent = `【あなたのターン・vs ${cfg.name}】質問フィールドを押すか回答宣言してください`;
+  updateUI();
+}
+
+function closeModal() { $('rules-modal').classList.remove('open'); }
+
+function bindEvents() {
+  $('btn-sound').onclick = () => {
+    gameState.soundEnabled = !gameState.soundEnabled;
+    const btn = $('btn-sound');
+    btn.textContent = gameState.soundEnabled ? '🔔 効果音: ON' : '🔕 効果音: OFF';
+    btn.classList.toggle('sound-on-btn', gameState.soundEnabled);
+    if (gameState.soundEnabled) playCueSound('START');
+  };
+  $('btn-toggle-my-board').onclick = () => setMyBoardCollapsed(!gameState.myBoardCollapsed);
+  $('btn-toggle-log').onclick = () => setLogCollapsed(!gameState.logCollapsed);
+
+  $('btn-random-setup').onclick = () => {
+    if (gameState.phase !== 'SETUP') return;
+    const pool = (gameState.mode === 'ONLINE' && gameState.onlineRole === 'GUEST') ? gameState.allPcPatterns : gameState.allPlayerPatterns;
+    if (!pool.length) return;
+    const picked = pool[Math.floor(Math.random() * pool.length)].blocks;
+    gameState.myBlocks = picked.map(b => ({ ...b, voxels: cloneVoxels(b.voxels) }));
+    gameState.myHiddenBlocks.clear();
+    updateUI();
+  };
+
+  $('btn-confirm-setup').onclick = () => {
+    if (!validatePlacement(gameState.myBlocks, gameState.myHiddenBlocks).valid) return;
+    if (gameState.mode === 'ONLINE') {
+      confirmOnlineSetup();
+      return;
+    }
+    const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
+    gameState.myHiddenBlocks.clear();
+    setMyBoardCollapsed(true);
+
+    let pcPool = gameState.allPcPatterns;
+    if (cfg.hardSetup) {
+      const sorted = [...pcPool].sort((a, b) => scoreBoardComplexity(b) - scoreBoardComplexity(a));
+      // Lv.5は上位10%の超難解死角配置、Lv.4は上位20%から選択
+      const ratio = gameState.aiLevel >= 5 ? 0.10 : 0.20;
+      pcPool = sorted.slice(0, Math.max(15, Math.floor(sorted.length * ratio)));
+    }
+    const chosenPc = pcPool[Math.floor(Math.random() * pcPool.length)];
+    gameState.pcCompiled = chosenPc;
+    gameState.myCompiled = compilePatternForAI(gameState.myBlocks);
+    gameState.pcBlocks = chosenPc.blocks.map(b => ({ ...b, voxels: cloneVoxels(b.voxels) }));
+    gameState.pcCandidates = [...gameState.allPlayerPatterns];
+    gameState.playerPerspectivePcCands = [...gameState.allPcPatterns];
+
+    const pcStarts = gameState.firstTurnOrder === 'PC' || (gameState.firstTurnOrder === 'RANDOM' && Math.random() < 0.5);
+    playCueSound('START');
+
+    if (pcStarts) {
+      gameState.phase = 'PC_TURN';
+      $('status-msg').textContent = `【PC先攻・vs ${cfg.name}】PCが最初の質問を思考中...`;
+      updateLatestBanner('pc', `🤖 PC先攻（${cfg.name}）`, 'PCが先攻に決まりました！PCが最初の質問をしています...', false);
+      addLog(`対戦開始（${cfg.name}・PC先攻）！`, 'sys');
+      updateUI();
+      setTimeout(runPcTurn, 500);
+    } else {
+      gameState.phase = 'PLAYER_TURN';
+      $('status-msg').textContent = `【あなたのターン・vs ${cfg.name}】質問フィールドを押すか回答宣言してください`;
+      updateLatestBanner('sys', `🎮 対戦開始（あなた先攻 vs ${cfg.name}）`, '左の「質問フィールド」の数字(1〜9)か側面(A〜L)を押してください。', false);
+      addLog(`対戦開始（あなた先攻 vs ${cfg.name}）！`, 'sys');
+      updateUI();
+    }
+  };
+
+  $('btn-confirm-next').onclick = () => {
+    if (gameState.phase !== 'WAITING_CONFIRM') return;
+    if (gameState.mode === 'ONLINE') {
+      confirmOnlineNextTurn();
+      return;
+    }
+    const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
+    $('latest-confirm-area').style.display = 'none';
+    gameState.phase = 'PC_TURN';
+    $('status-msg').textContent = `【PCのターン・vs ${cfg.name}】PCが思考中...`;
+    updateUI();
+    setTimeout(runPcTurn, 420);
+  };
+
+  $('btn-declare').onclick = () => {
+    if (gameState.phase !== 'PLAYER_TURN' || !validatePlacement(gameState.guessBlocks, gameState.guessHiddenBlocks).valid) return;
+    if (gameState.previousFailedGuess && isExactMatch(gameState.guessBlocks, gameState.previousFailedGuess)) return;
+    if (gameState.mode === 'ONLINE') {
+      sendOnlineDeclare();
+      return;
+    }
+    const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
+    $('latest-confirm-area').style.display = 'none';
+    gameState.phase = 'PC_TURN';
+    $('status-msg').textContent = `【PCのターン・vs ${cfg.name}】PCが思考中...`;
+    updateUI();
+    setTimeout(runPcTurn, 420);
+  };
+
+  $('btn-declare').onclick = () => {
+    if (gameState.phase !== 'PLAYER_TURN' || !validatePlacement(gameState.guessBlocks, gameState.guessHiddenBlocks).valid) return;
+    if (gameState.previousFailedGuess && isExactMatch(gameState.guessBlocks, gameState.previousFailedGuess)) return;
+    const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
+
+    if (isExactMatch(gameState.guessBlocks, gameState.pcBlocks)) {
+      gameState.phase = 'GAMEOVER';
+      gameState.guessHiddenBlocks.clear();
+      gameState.stats.wins++;
+      playCueSound('WIN');
+      $('status-msg').textContent = `🎉 あなたの勝利です！${cfg.name}のPCのブロック配置を完全に見破りました！`;
+      updateLatestBanner('sys', `🎉 決着（vs ${cfg.name}）`, '正解！PCのブロック配置と完全一致しました！あなたの勝利です！', false);
+      addLog(`🎉 あなたの回答宣言が完全一致！${cfg.name}のPCに勝利しました！`, 'sys');
+    } else {
+      gameState.youMiss++;
+      gameState.stats.totalMiss++;
+      if (gameState.youMiss >= 2) {
+        gameState.phase = 'GAMEOVER';
+        gameState.stats.losses++;
+        playCueSound('LOSE');
+        $('status-msg').textContent = `💀 2回誤答したため、あなたの敗北です...（vs ${cfg.name}）`;
+        updateLatestBanner('sys', `💀 決着（vs ${cfg.name}）`, '2回誤答したため、あなたの敗北となりました...', false);
+        addLog(`💀 2回目の誤答によりあなたの敗北となりました（vs ${cfg.name}）。`, 'sys');
+        revealPcBoard('🔓 PCの実際の配置（答え合わせ）');
+      } else {
+        playCueSound('WARN');
+        gameState.previousFailedGuess = gameState.guessBlocks.map(b => ({ ...b, voxels: cloneVoxels(b.voxels) }));
+        addLog('⚠️ あなたの回答宣言は不正解でした！（誤答1回目：あと1回間違えると敗北）', 'you');
+        updateLatestBanner('you', `⚠️ 回答判定（確認中・vs ${cfg.name}）`, '残念、不正解です！（誤答 1/2回目：あと1回間違えると敗北）確認後「OK」を押してください。', true);
+        gameState.phase = 'WAITING_CONFIRM';
+        $('status-msg').textContent = `【確認待ち・vs ${cfg.name}】判定結果を確認したら「OK（次へ進む）」を押してください`;
+      }
+    }
+    updateUI();
+  };
+
+  $('btn-rules').onclick = () => $('rules-modal').classList.add('open');
+  $('btn-restart').onclick = () => {
+    if (gameState.mode === 'ONLINE' && gameState.roomId) {
+      restartOnlineMatch();
+    } else {
+      initGame();
+    }
+  };
+  $('btn-create-room').onclick = createOnlineRoom;
+  $('btn-join-room').onclick = joinOnlineRoom;
+  $('btn-copy-room').onclick = copyOnlineRoomCode;
+  $('btn-leave-room').onclick = leaveOnlineRoom;
+}
+
+function resetBoardsForRole() {
+  const myDefs = getMyBlockDefs();
+  const oppDefs = getOppBlockDefs();
+  gameState.myBlocks = [createBlockState(myDefs[0], 0, 0), createBlockState(myDefs[1], 1, 1), createBlockState(myDefs[2], 0, 2)];
+  gameState.guessBlocks = [createBlockState(oppDefs[0], 0, 0), createBlockState(oppDefs[1], 1, 1), createBlockState(oppDefs[2], 0, 2)];
+  gameState.pcRevealed = false;
+  $('guess-board-main-title').textContent = `🧩 推理フィールド（${getOppColorNames()}を組立）`;
+  $('guess-board-sub-hint').textContent = '3Dビューでドラッグ／クリック移動可能';
+  $('guess-zone-badge').textContent = '推理・回答宣言盤面';
+  $('guess-zone-sub').textContent = '3Dビューで組み立てて回答宣言';
+  $('guess-3d-title').textContent = '🧊 推理3Dビュー（ドラッグ／マスクリックで移動）';
+  $('guess-3d-viewer-box').classList.remove('revealed-theme');
+}
+
+function switchGameMode(newMode) {
+  if (gameState.mode === newMode) return;
+  if (gameState.roomId) leaveOnlineRoom(true);
+  gameState.mode = newMode;
+  const isOnline = newMode === 'ONLINE';
+  $('tab-mode-solo').className = 'btn-mode-tab' + (isOnline ? '' : ' active-solo');
+  $('tab-mode-online').className = 'btn-mode-tab' + (isOnline ? ' active-online' : '');
+  $('online-lobby-box').classList.toggle('open', isOnline);
+  $('header-mode-badge').textContent = isOnline ? 'YOMEN 2人通信対戦' : 'YOMEN PC対戦';
+  $('mode-hint-text').textContent = isOnline
+    ? 'スマホ2台や離れた友達とルームIDでリアルタイム対戦できます'
+    : '1人でAIと対戦するモードです';
+  initGame();
+}
+
+function initGame() {
+  try {
+    $('log-list').innerHTML = '';
+    if (!gameState.allPlayerPatterns.length) {
+      gameState.allPlayerPatterns = generateAllValidBoardPatterns(PLAYER_BLOCKS_DEF);
+      gameState.allPcPatterns = generateAllValidBoardPatterns(PC_BLOCKS_DEF);
+    }
+
+    resetBoardsForRole();
+
+    gameState.phase = 'SETUP';
+    if (gameState.mode === 'ONLINE') {
+      const oppLabel = gameState.roomId ? getOppName() : '未接続';
+      $('stat-ai-lv').textContent = oppLabel;
+      $('header-ai-lv').textContent = gameState.roomId ? `vs ${oppLabel}` : '2人通信待機';
+      $('q-board-main-title').innerHTML = `📡 質問フィールド（相手へ質問）<span class="mini-lv-tag" id="q-board-lv-tag">${gameState.roomId ? '通信接続中' : '未接続'}</span>`;
+    } else {
+      $('q-board-main-title').innerHTML = `📡 質問フィールド（PCへ質問）<span class="mini-lv-tag" id="q-board-lv-tag">vs Lv.3 中級</span>`;
+      selectAiLevel(gameState.aiLevel);
+      selectFirstTurn('RANDOM');
+    }
+    setMyBoardCollapsed(false);
+    setLogCollapsed(true);
+    gameState.selectedMyIdx = 0; gameState.selectedGuessIdx = 0;
+    gameState.myViewAngle = 0; gameState.myHiddenBlocks = new Set([0, 1, 2]); gameState.myAxisPreview = null;
+    gameState.guessViewAngle = 0; gameState.guessHiddenBlocks = new Set([0, 1, 2]); gameState.guessAxisPreview = null;
+
+    gameState.youMiss = 0; gameState.pcMiss = 0; gameState.previousFailedGuess = null;
+    gameState.onlineReadyMe = false; gameState.onlineReadyOpp = false;
+    gameState.topClues = {}; gameState.sideClues = {}; gameState.pcAskedQuestions.clear(); gameState.pcAnswerHistory = [];
+    renderPcAnswerList();
+    renderShapeCatalog();
+
+    if (gameState.mode === 'ONLINE') {
+      $('status-msg').textContent = gameState.roomId
+        ? '【通信対戦・準備】自分のブロックを配置して「この配置で準備完了！」を押してください'
+        : '【通信対戦】「ルームを作成する」か、相手の4桁IDを入力して「ルームに参加」を押してください';
+      updateLatestBanner('sys', '📡 2人通信対戦モード', 'スマホ2台で同じルームIDに入るとリアルタイム対戦が始まります！', false);
+      addLog('2人通信対戦モードに切り替えました。', 'sys');
+    } else {
+      $('status-msg').textContent = '【準備フェーズ】ブロックを配置し、AIレベルと先攻を選んで「この配置で対戦開始！」を押してください';
+      updateLatestBanner('sys', '💡 最新の解答', 'ブロックを配置して対戦を開始すると、PCの答えやPCの質問がここに大きく表示されます', false);
+      addLog('新規対戦を開始しました。ブロックを配置して対戦を開始してください。', 'sys');
+    }
+    updateUI();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+/* =========================================================================
+   2人通信対戦エンジン（Firebase Realtime/Firestore リアルタイム同期）
+   ========================================================================= */
+let onlineUnsubscribe = null;
+let onlineDb = null;
+let onlineAuth = null;
+let onlineAppId = 'yomen-online-v1';
+
+async function ensureOnlineBackend() {
+  if (onlineDb && onlineAuth?.currentUser) return true;
+  try {
+    if (typeof __firebase_config === 'undefined') return false;
+    const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+    const { getAuth, signInAnonymously, signInWithCustomToken } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+    const { getFirestore } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+    const cfg = JSON.parse(__firebase_config);
+    if (typeof __app_id !== 'undefined') onlineAppId = __app_id;
+    const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+    onlineAuth = getAuth(app);
+    onlineDb = getFirestore(app);
+    if (!onlineAuth.currentUser) {
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(onlineAuth, __initial_auth_token);
+      } else {
+        await signInAnonymously(onlineAuth);
+      }
+    }
+    return true;
+  } catch (e) {
+    console.error('Online backend init error:', e);
+    return false;
+  }
+}
+
+function serializeBlocksForNet(blocks) {
+  return JSON.stringify(blocks.map(b => ({ id: b.id, name: b.name, shapeKey: b.shapeKey, colorClass: b.colorClass, label: b.label, voxels: b.voxels, x: b.x, y: b.y, z: b.z })));
+}
+function deserializeBlocksFromNet(jsonStr) {
+  try {
+    const arr = JSON.parse(jsonStr);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+async function getRoomDocRef(code) {
+  const { doc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  return doc(onlineDb, 'artifacts', onlineAppId, 'public', 'data', 'yomen_rooms', code);
+}
+
+async function createOnlineRoom() {
+  $('online-conn-status').textContent = '接続中...';
+  const ok = await ensureOnlineBackend();
+  if (!ok) {
+    $('online-conn-status').textContent = '⚠️ 通信サーバーに接続できません（オンライン環境でお試しください）';
+    return;
+  }
+  const { setDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+
+  const ref = await getRoomDocRef(code);
+  const initialRoom = {
+    roomId: code,
+    matchSeq: 1,
+    hostUid: onlineAuth.currentUser.uid,
+    guestUid: null,
+    hostReady: false,
+    guestReady: false,
+    hostBlocksJson: '',
+    guestBlocksJson: '',
+    turn: 'HOST',
+    waitingConfirmBy: null,
+    hostMiss: 0,
+    guestMiss: 0,
+    winner: null,
+    winReason: '',
+    eventId: 1,
+    lastEventJson: JSON.stringify({ id: 1, type: 'CREATED', by: 'HOST' })
+  };
+  await setDoc(ref, initialRoom);
+  attachToRoom(code, 'HOST');
+}
+
+async function joinOnlineRoom() {
+  const code = ($('input-room-code').value || '').trim().toUpperCase();
+  if (code.length < 4) {
+    $('online-conn-status').textContent = '⚠️ 4桁のルームIDを入力してください';
+    return;
+  }
+  $('online-conn-status').textContent = 'ルーム検索中...';
+  const ok = await ensureOnlineBackend();
+  if (!ok) {
+    $('online-conn-status').textContent = '⚠️ 通信サーバーに接続できません';
+    return;
+  }
+  const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(code);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    $('online-conn-status').textContent = `⚠️ ルーム「${code}」が見つかりません`;
+    return;
+  }
+  const data = snap.data();
+  const uid = onlineAuth.currentUser.uid;
+  let role = 'GUEST';
+  if (data.hostUid === uid) role = 'HOST';
+  else if (!data.guestUid || data.guestUid === uid) {
+    await updateDoc(ref, {
+      guestUid: uid,
+      eventId: (data.eventId || 1) + 1,
+      lastEventJson: JSON.stringify({ id: (data.eventId || 1) + 1, type: 'JOINED', by: 'GUEST' })
+    });
+  } else {
+    $('online-conn-status').textContent = '⚠️ このルームはすでに満員です';
+    return;
+  }
+  attachToRoom(code, role);
+}
+
+async function attachToRoom(code, role) {
+  if (onlineUnsubscribe) { onlineUnsubscribe(); onlineUnsubscribe = null; }
+  gameState.roomId = code;
+  gameState.onlineRole = role;
+  gameState.lastProcessedEventId = 0;
+  resetBoardsForRole();
+
+  $('active-room-bar').style.display = 'flex';
+  $('display-room-code').textContent = code;
+  $('online-role-label').textContent = role === 'HOST'
+    ? 'あなたは【ホスト：赤・黒・黄】担当'
+    : 'あなたは【ゲスト：青・白・緑】担当';
+  $('online-conn-status').textContent = `✅ ルーム ${code} に接続中`;
+  playCueSound('START');
+  initGame();
+
+  const { onSnapshot } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(code);
+  onlineUnsubscribe = onSnapshot(ref, snap => {
+    if (!snap.exists()) return;
+    handleOnlineRoomUpdate(snap.data());
+  }, err => {
+    console.error('Snapshot error:', err);
+    $('online-conn-status').textContent = '⚠️ 通信エラーが発生しました';
+  });
+}
+
+function handleOnlineRoomUpdate(data) {
+  const isHost = gameState.onlineRole === 'HOST';
+  const myReady = isHost ? data.hostReady : data.guestReady;
+  const oppReady = isHost ? data.guestReady : data.hostReady;
+  const oppJoined = Boolean(data.guestUid);
+
+  $('online-conn-status').textContent = oppJoined
+    ? `🟢 2人接続完了（ルーム ${data.roomId}）`
+    : `🟡 相手の参加待ち...（ID「${data.roomId}」を相手に伝えてください）`;
+
+  gameState.onlineReadyMe = myReady;
+  gameState.onlineReadyOpp = oppReady;
+  gameState.youMiss = isHost ? (data.hostMiss || 0) : (data.guestMiss || 0);
+  gameState.pcMiss = isHost ? (data.guestMiss || 0) : (data.hostMiss || 0);
+
+  if (data.hostBlocksJson && !isHost) gameState.pcBlocks = deserializeBlocksFromNet(data.hostBlocksJson);
+  if (data.guestBlocksJson && isHost) gameState.pcBlocks = deserializeBlocksFromNet(data.guestBlocksJson);
+
+  // 新しいイベントの処理
+  if (data.eventId && data.eventId !== gameState.lastProcessedEventId && data.lastEventJson) {
+    gameState.lastProcessedEventId = data.eventId;
+    let ev = null;
+    try { ev = JSON.parse(data.lastEventJson); } catch (e) {}
+    if (ev) {
+      if (ev.type === 'RESTART') {
+        initGame();
+        addLog('🔄 新しい対戦ラウンドが開始されました！ブロックを配置してください。', 'sys');
+      } else if (ev.type === 'JOINED') {
+        playCueSound('START');
+        addLog('🎉 対戦相手がルームに参加しました！各自ブロックを配置してください。', 'sys');
+      } else if (ev.type === 'START_BATTLE') {
+        setMyBoardCollapsed(true);
+        playCueSound('START');
+        addLog('⚔️ 両者の配置完了！対戦スタート！（ホスト先攻）', 'sys');
+      } else if (ev.type === 'QUESTION') {
+        const byMe = ev.by === gameState.onlineRole;
+        if (ev.qType === 'TOP') {
+          if (byMe) {
+            const disp = ev.answer.includes('なし') ? `✖ ${ev.answer}` : ev.answer;
+            gameState.topClues[ev.target] = ev.answer;
+            recordPcAnswerBullet(`TOP_${ev.target}`, `上面「${ev.target}」`, disp);
+            addLog(`【あなたの質問】上面「${ev.target}」は？ → 相手の答え：【${disp}】`, 'you', disp);
+            updateLatestBanner('you', '📡 相手の答え（確認中）', `<span>上面「${ev.target}」</span> ➔ <span class="ans-pill opp-ans"><span class="opp-badge-mini">相手の答え</span> ${formatColoredText(disp)}</span>`, true);
+            playCueSound('ANSWER');
+          } else {
+            addLog(`【相手の質問】上面「${ev.target}」は？ → あなたの自動回答：【${ev.answer}】`, 'pc', ev.answer);
+            updateLatestBanner('pc', '📲 相手からの質問（相手が確認中）', `<span>相手が上面「${ev.target}」を質問</span> ➔ <span class="ans-pill you-ans">あなたの回答：${ev.answer}</span>`, false);
+            playCueSound('PC');
+          }
+        } else {
+          // 側面質問はお互いの答えが公開される
+          const oppAns = isHost ? ev.guestAns : ev.hostAns;
+          const myAns = isHost ? ev.hostAns : ev.guestAns;
+          gameState.sideClues[ev.target] = oppAns;
+          recordPcAnswerBullet(`SIDE_${ev.target}`, `側面「${ev.target}」${byMe ? '' : '(相手質問)'}`, oppAns);
+          if (byMe) {
+            addLog(`【あなたの質問】側面「${ev.target}」は？ → 相手の答え：【${oppAns}】 / あなた：【${myAns}】`, 'you', oppAns);
+            updateLatestBanner('you', '📡 相手の答え（確認中）', `<span>側面「${ev.target}」</span> ➔ <span class="ans-pill opp-ans"><span class="opp-badge-mini">相手の答え</span> ${formatColoredText(oppAns)}</span> <span class="ans-pill you-ans">あなた：${myAns}</span>`, true);
+            playCueSound('ANSWER');
+          } else {
+            addLog(`【相手の質問】側面「${ev.target}」は？ → 相手の答え：【${oppAns}】 / あなた：【${myAns}】`, 'pc', oppAns);
+            updateLatestBanner('pc', '📲 相手の質問（側面ヒント獲得！）', `<span>側面「${ev.target}」</span> ➔ <span class="ans-pill opp-ans"><span class="opp-badge-mini">相手の答え</span> ${formatColoredText(oppAns)}</span> <span class="ans-pill you-ans">あなた：${myAns}</span>`, false);
+            playCueSound('PC');
+          }
+        }
+      } else if (ev.type === 'DECLARE_MISS') {
+        const byMe = ev.by === gameState.onlineRole;
+        playCueSound('WARN');
+        if (byMe) {
+          addLog(`⚠️ あなたの回答宣言は不正解でした！（誤答${ev.missCount}回目）`, 'you');
+          updateLatestBanner('you', '⚠️ 回答判定（確認中）', `残念、不正解です！（誤答 ${ev.missCount}/2回目）確認後「OK」を押してください。`, true);
+        } else {
+          addLog(`⚠️ 相手の回答宣言は不正解でした！（相手誤答${ev.missCount}回目）`, 'pc');
+          updateLatestBanner('pc', '⚠️ 相手が回答宣言に失敗！', `相手の回答宣言は外れました！（相手誤答 ${ev.missCount}/2回目）相手が確認後、あなたのターンになります。`, false);
+        }
+      }
+    }
+  }
+
+  // フェーズ同期
+  if (data.winner) {
+    if (gameState.phase !== 'GAMEOVER') {
+      gameState.phase = 'GAMEOVER';
+      const iWon = data.winner === gameState.onlineRole;
+      if (iWon) {
+        gameState.stats.wins++;
+        playCueSound('WIN');
+        $('status-msg').textContent = `🎉 あなたの勝利です！（${data.winReason}）`;
+        updateLatestBanner('sys', '🎉 通信対戦 決着！', `おめでとうございます！あなたの勝利です！（${data.winReason}）`, false);
+        addLog(`🎉 勝利！${data.winReason}`, 'sys');
+      } else {
+        gameState.stats.losses++;
+        playCueSound('LOSE');
+        $('status-msg').textContent = `💀 敗北...（${data.winReason}）`;
+        updateLatestBanner('sys', '💀 通信対戦 決着！', `残念、敗北となりました...（${data.winReason}）`, false);
+        addLog(`💀 敗北...（${data.winReason}）`, 'sys');
+      }
+      if (gameState.pcBlocks.length) revealPcBoard('🔓 相手の実際の配置（答え合わせ）');
+    }
+  } else if (!myReady || !oppReady) {
+    gameState.phase = 'SETUP';
+    if (!oppJoined) {
+      $('status-msg').textContent = `【通信待機】ルームID「${data.roomId}」を相手に伝えて参加を待ってください`;
+    } else if (myReady && !oppReady) {
+      $('status-msg').textContent = '【通信対戦】あなたの配置は完了！相手が配置を終えるのを待っています...';
+    } else {
+      $('status-msg').textContent = '【通信対戦・準備】ブロックを配置して「この配置で準備完了！」を押してください';
+    }
+  } else if (data.waitingConfirmBy) {
+    if (data.waitingConfirmBy === gameState.onlineRole) {
+      gameState.phase = 'WAITING_CONFIRM';
+      $('status-msg').textContent = '【確認待ち】結果を確認したら「OK（次へ進む）」を押してください';
+    } else {
+      gameState.phase = 'PC_TURN';
+      $('status-msg').textContent = '【相手が確認中】相手が結果を確認してターンを送るのを待っています...';
+    }
+  } else {
+    const isMyTurn = data.turn === gameState.onlineRole;
+    gameState.phase = isMyTurn ? 'PLAYER_TURN' : 'PC_TURN';
+    $('status-msg').textContent = isMyTurn
+      ? '【あなたのターン】質問フィールドを押すか回答宣言してください！'
+      : '【相手のターン】相手が質問または推理を考えています...';
+  }
+
+  updateUI();
+}
+
+async function confirmOnlineSetup() {
+  if (!gameState.roomId) return;
+  const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(gameState.roomId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  const isHost = gameState.onlineRole === 'HOST';
+  const nextEventId = (data.eventId || 1) + 1;
+  const bothReady = isHost ? Boolean(data.guestReady) : Boolean(data.hostReady);
+
+  const patch = isHost
+    ? { hostReady: true, hostBlocksJson: serializeBlocksForNet(gameState.myBlocks) }
+    : { guestReady: true, guestBlocksJson: serializeBlocksForNet(gameState.myBlocks) };
+
+  if (bothReady) {
+    patch.turn = 'HOST';
+    patch.eventId = nextEventId;
+    patch.lastEventJson = JSON.stringify({ id: nextEventId, type: 'START_BATTLE', by: gameState.onlineRole });
+  }
+  await updateDoc(ref, patch);
+}
+
+async function sendOnlineQuestion(type, target) {
+  const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(gameState.roomId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  const isHost = gameState.onlineRole === 'HOST';
+  const oppBlocks = deserializeBlocksFromNet(isHost ? data.guestBlocksJson : data.hostBlocksJson);
+  const myBlocks = gameState.myBlocks;
+  const nextEventId = (data.eventId || 1) + 1;
+
+  let evPayload;
+  if (type === 'TOP') {
+    const ans = getTopAnswer(oppBlocks, target);
+    evPayload = { id: nextEventId, type: 'QUESTION', by: gameState.onlineRole, qType: 'TOP', target, answer: ans };
+  } else {
+    const hostAns = isHost ? getSideAnswer(myBlocks, target) : getSideAnswer(oppBlocks, target);
+    const guestAns = isHost ? getSideAnswer(oppBlocks, target) : getSideAnswer(myBlocks, target);
+    evPayload = { id: nextEventId, type: 'QUESTION', by: gameState.onlineRole, qType: 'SIDE', target, hostAns, guestAns };
+  }
+
+  await updateDoc(ref, {
+    waitingConfirmBy: gameState.onlineRole,
+    eventId: nextEventId,
+    lastEventJson: JSON.stringify(evPayload)
+  });
+}
+
+async function confirmOnlineNextTurn() {
+  const { updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(gameState.roomId);
+  const nextTurn = gameState.onlineRole === 'HOST' ? 'GUEST' : 'HOST';
+  $('latest-confirm-area').style.display = 'none';
+  await updateDoc(ref, {
+    waitingConfirmBy: null,
+    turn: nextTurn
+  });
+}
+
+async function sendOnlineDeclare() {
+  const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(gameState.roomId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  const isHost = gameState.onlineRole === 'HOST';
+  const oppRole = isHost ? 'GUEST' : 'HOST';
+  const oppBlocks = deserializeBlocksFromNet(isHost ? data.guestBlocksJson : data.hostBlocksJson);
+  const nextEventId = (data.eventId || 1) + 1;
+
+  if (isExactMatch(gameState.guessBlocks, oppBlocks)) {
+    await updateDoc(ref, {
+      winner: gameState.onlineRole,
+      winReason: `${isHost ? 'ホスト' : 'ゲスト'}がブロック配置を完全に見破りました！`,
+      waitingConfirmBy: null,
+      eventId: nextEventId,
+      lastEventJson: JSON.stringify({ id: nextEventId, type: 'WIN', by: gameState.onlineRole })
+    });
+  } else {
+    gameState.stats.totalMiss++;
+    gameState.previousFailedGuess = gameState.guessBlocks.map(b => ({ ...b, voxels: cloneVoxels(b.voxels) }));
+    const newMiss = (isHost ? (data.hostMiss || 0) : (data.guestMiss || 0)) + 1;
+    const patch = isHost ? { hostMiss: newMiss } : { guestMiss: newMiss };
+    if (newMiss >= 2) {
+      patch.winner = oppRole;
+      patch.winReason = `${isHost ? 'ホスト' : 'ゲスト'}が2回誤答したため決着！`;
+      patch.waitingConfirmBy = null;
+      patch.eventId = nextEventId;
+      patch.lastEventJson = JSON.stringify({ id: nextEventId, type: 'LOSE_MISS', by: gameState.onlineRole });
+    } else {
+      patch.waitingConfirmBy = gameState.onlineRole;
+      patch.eventId = nextEventId;
+      patch.lastEventJson = JSON.stringify({ id: nextEventId, type: 'DECLARE_MISS', by: gameState.onlineRole, missCount: newMiss });
+    }
+    await updateDoc(ref, patch);
+  }
+}
+
+async function restartOnlineMatch() {
+  if (!gameState.roomId) return;
+  const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+  const ref = await getRoomDocRef(gameState.roomId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  const nextEventId = (data.eventId || 1) + 1;
+  await updateDoc(ref, {
+    matchSeq: (data.matchSeq || 1) + 1,
+    hostReady: false,
+    guestReady: false,
+    hostBlocksJson: '',
+    guestBlocksJson: '',
+    turn: 'HOST',
+    waitingConfirmBy: null,
+    hostMiss: 0,
+    guestMiss: 0,
+    winner: null,
+    winReason: '',
+    eventId: nextEventId,
+    lastEventJson: JSON.stringify({ id: nextEventId, type: 'RESTART', by: gameState.onlineRole })
+  });
+}
+
+function copyOnlineRoomCode() {
+  if (!gameState.roomId) return;
+  const ta = document.createElement('textarea');
+  ta.value = gameState.roomId;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  const btn = $('btn-copy-room');
+  btn.textContent = '✅ コピー完了';
+  setTimeout(() => { btn.textContent = '📋 IDをコピー'; }, 1500);
+}
+
+function leaveOnlineRoom(silent = false) {
+  if (onlineUnsubscribe) { onlineUnsubscribe(); onlineUnsubscribe = null; }
+  gameState.roomId = null;
+  gameState.onlineRole = null;
+  $('active-room-bar').style.display = 'none';
+  $('online-conn-status').textContent = '未接続（ルームを作成またはID入力で参加）';
+  if (!silent) initGame();
+}
+
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => { bindEvents(); initGame(); });
+else { bindEvents(); initGame(); }
+</script>
+</body>
+</html>
