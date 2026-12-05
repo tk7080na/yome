@@ -130,6 +130,13 @@
   .zone-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.12); flex-wrap: wrap; gap: 4px; }
 
   .question-field-zone { width: 100%; background: linear-gradient(180deg, #0d2d44, #0b2538); border: 2px solid #0ea5e9; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+  .question-field-zone.active-my-turn { border-color: #22c55e; box-shadow: 0 0 16px rgba(34,197,94,0.38); }
+  .question-field-zone.opp-thinking-turn { border-color: #f59e0b; opacity: 0.88; }
+  .turn-indicator-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 900; }
+  .turn-indicator-pill.my-turn { background: #14532d; border: 2px solid #4ade80; color: #bbf7d0; box-shadow: 0 0 10px rgba(74,222,128,0.4); }
+  .turn-indicator-pill.opp-turn { background: #451a03; border: 2px solid #fbbf24; color: #fde68a; }
+  .turn-indicator-pill.gameover-win { background: #064e3b; border: 2px solid #34d399; color: #a7f3d0; }
+  .turn-indicator-pill.gameover-lose { background: #450a0a; border: 2px solid #f87171; color: #fecaca; }
   .zone-badge-question { background: #0284c7; color: #fff; font-size: 0.76rem; font-weight: 800; padding: 2px 8px; border-radius: 5px; }
   .zone-sub-question { font-size: 0.72rem; color: #7dd3fc; font-weight: 600; }
 
@@ -268,7 +275,10 @@
   </div>
 
   <div class="status-banner">
-    <div class="status-text" id="status-msg">【準備フェーズ】ブロックを配置し、AIレベルと先攻を選んで「この配置で対戦開始！」を押してください</div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1;">
+      <span class="turn-indicator-pill my-turn" id="turn-indicator-pill" style="display:none;">🟢 あなたのターン</span>
+      <div class="status-text" id="status-msg">【準備フェーズ】ブロックを配置し、AIレベルと先攻を選んで「この配置で対戦開始！」を押してください</div>
+    </div>
     <div class="stats-bar">
       <span class="stat-pill lv">🤖 対戦相手: <strong id="stat-ai-lv">Lv.3 中級</strong></span>
       <span class="stat-pill win">🏆 勝利: <strong id="stat-wins">0</strong>勝</span>
@@ -300,10 +310,11 @@
       <div class="board-3d-viewer my-theme">
         <div class="board-3d-header">
           <span class="board-3d-title">🧊 あなたの配置3Dビュー（ドラッグ／マスクリックで移動）</span>
-          <div class="board-3d-rotate-btns">
-            <button type="button" class="btn-view-rot" onclick="rotate3DView('my', -1)">↺ 視点左</button>
-            <button type="button" class="btn-view-rot" onclick="rotate3DView('my', 1)">↻ 視点右</button>
-          </div>
+      <div class="question-field-zone" id="question-field-zone">
+        <div class="zone-header">
+          <span class="zone-badge-question">質問専用盤面</span>
+          <span class="zone-sub-question" id="question-zone-sub">マス(1〜9)か側面(A〜L)をクリック</span>
+        </div>
         </div>
         <div class="board-3d-color-bar" id="my-3d-color-bar"></div>
         <div class="board-3d-canvas" id="my-3d-board"></div>
@@ -1188,6 +1199,42 @@ function updateUI() {
   $('my-board-header-title').textContent = `🛡️ あなたの秘密の配置（${getMyColorNames()}）`;
   $('opp-bullet-title-text').textContent = `📋 ${isOnline ? '相手' : 'PC'}の回答履歴（判明したヒント一覧）`;
 
+  // 手番・勝敗インジケーターと質問フィールドの強調更新
+  const turnPill = $('turn-indicator-pill');
+  const qZone = $('question-field-zone');
+  const qSub = $('question-zone-sub');
+  const myRoleShort = isOnline ? (gameState.onlineRole === 'HOST' ? 'あなた(ホスト)' : 'あなた(ゲスト)') : 'あなた';
+  const oppRoleShort = isOnline ? (gameState.onlineRole === 'HOST' ? '相手(ゲスト)' : '相手(ホスト)') : 'PC';
+
+  qZone.classList.remove('active-my-turn', 'opp-thinking-turn');
+  if (gameState.phase === 'SETUP') {
+    turnPill.style.display = 'none';
+    qSub.textContent = '対戦開始後にマス(1〜9)か側面(A〜L)をクリック';
+  } else if (gameState.phase === 'PLAYER_TURN') {
+    turnPill.style.display = 'inline-flex';
+    turnPill.className = 'turn-indicator-pill my-turn';
+    turnPill.textContent = `🟢 ${myRoleShort}のターン（質問・推理中）`;
+    qZone.classList.add('active-my-turn');
+    qSub.textContent = '👉 あなたの番です！質問するか右で回答宣言';
+  } else if (gameState.phase === 'WAITING_CONFIRM') {
+    turnPill.style.display = 'inline-flex';
+    turnPill.className = 'turn-indicator-pill my-turn';
+    turnPill.textContent = `🟡 ${myRoleShort}が確認中（OKで交代）`;
+    qSub.textContent = '上の「OK（次へ進む）」を押すと相手の番になります';
+  } else if (gameState.phase === 'PC_TURN') {
+    turnPill.style.display = 'inline-flex';
+    turnPill.className = 'turn-indicator-pill opp-turn';
+    turnPill.textContent = `🟠 ${oppRoleShort}のターン（相手が質問・推理中）`;
+    qZone.classList.add('opp-thinking-turn');
+    qSub.textContent = `⏳ ${oppRoleShort}が質問または推理を考えています...`;
+  } else if (gameState.phase === 'GAMEOVER') {
+    turnPill.style.display = 'inline-flex';
+    const lastWon = turnPill.dataset.won === '1';
+    turnPill.className = 'turn-indicator-pill ' + (lastWon ? 'gameover-win' : 'gameover-lose');
+    turnPill.textContent = lastWon ? `🏆 ${myRoleShort}の勝利！` : `💀 ${oppRoleShort}の勝利（あなたの敗北）`;
+    qSub.textContent = '対戦終了（右の3Dビューで相手の正解配置を確認できます）';
+  }
+
   const myVal = validatePlacement(gameState.myBlocks, gameState.myHiddenBlocks);
   const myBadge = $('your-valid-badge'), confirmBtn = $('btn-confirm-setup'), toggleBtn = $('btn-toggle-my-board');
   if (gameState.phase === 'SETUP') {
@@ -1234,8 +1281,8 @@ function updateUI() {
   $('stat-losses').textContent = gameState.stats.losses;
   $('stat-total-miss').textContent = gameState.stats.totalMiss;
 }
-
-function revealPcBoard(title = '🔓 相手の実際の配置（2回誤答により公開）') {
+function revealPcBoard(title = '🔓 相手の実際の配置（答え合わせ）') {
+  if (!Array.isArray(gameState.pcBlocks) || gameState.pcBlocks.length === 0) return;
   gameState.pcRevealed = true;
   gameState.guessHiddenBlocks.clear();
   gameState.guessAxisPreview = null;
@@ -1325,16 +1372,19 @@ function runPcTurn() {
     if (isExactMatch(pick, gameState.myBlocks)) {
       gameState.phase = 'GAMEOVER';
       gameState.stats.losses++;
+      $('turn-indicator-pill').dataset.won = '0';
       playCueSound('LOSE');
       $('status-msg').textContent = `💀 敗北！${cfg.name}のPCにあなたの配置を完全に見破られました！`;
       updateLatestBanner('sys', `💀 決着（vs ${cfg.name}）`, 'PCがあなたのブロック配置を完全に見破りました！', false);
       addLog(`💀 PC(${cfg.name})の回答宣言が完全一致！あなたの敗北です。`, 'sys');
+      revealPcBoard('🔓 PCの実際の配置（答え合わせ）');
     } else {
       gameState.pcMiss++;
       gameState.pcCandidates = gameState.pcCandidates.filter(c => !isExactMatch(c.blocks, pick));
       if (gameState.pcMiss >= 2) {
         gameState.phase = 'GAMEOVER';
         gameState.stats.wins++;
+        $('turn-indicator-pill').dataset.won = '1';
         playCueSound('WIN');
         $('status-msg').textContent = `🎉 勝利！${cfg.name}のPCが2回誤答したためあなたの勝ちです！（PCの配置を公開しました）`;
         updateLatestBanner('sys', `🎉 決着（vs ${cfg.name}）`, 'PCが2回誤答したため、あなたの勝利です！右の3DビューにPCの配置を公開しました', false);
@@ -1543,16 +1593,19 @@ function bindEvents() {
       gameState.phase = 'GAMEOVER';
       gameState.guessHiddenBlocks.clear();
       gameState.stats.wins++;
+      $('turn-indicator-pill').dataset.won = '1';
       playCueSound('WIN');
       $('status-msg').textContent = `🎉 あなたの勝利です！${cfg.name}のPCのブロック配置を完全に見破りました！`;
       updateLatestBanner('sys', `🎉 決着（vs ${cfg.name}）`, '正解！PCのブロック配置と完全一致しました！あなたの勝利です！', false);
       addLog(`🎉 あなたの回答宣言が完全一致！${cfg.name}のPCに勝利しました！`, 'sys');
+      revealPcBoard('🔓 PCの実際の配置（完全一致で正解！）');
     } else {
       gameState.youMiss++;
       gameState.stats.totalMiss++;
       if (gameState.youMiss >= 2) {
         gameState.phase = 'GAMEOVER';
         gameState.stats.losses++;
+        $('turn-indicator-pill').dataset.won = '0';
         playCueSound('LOSE');
         $('status-msg').textContent = `💀 2回誤答したため、あなたの敗北です...（vs ${cfg.name}）`;
         updateLatestBanner('sys', `💀 決着（vs ${cfg.name}）`, '2回誤答したため、あなたの敗北となりました...', false);
@@ -2007,23 +2060,31 @@ function handleOnlineRoomUpdate(data) {
 
   // フェーズ同期
   if (data.winner) {
+    const iWon = data.winner === gameState.onlineRole;
+    const winnerLabel = data.winner === 'HOST' ? 'ホスト（赤・黒・黄）' : 'ゲスト（青・白・緑）';
+    const myRoleText = isHost ? 'あなた（ホスト）' : 'あなた（ゲスト）';
+    const oppRoleText = isHost ? '相手（ゲスト）' : '相手（ホスト）';
+    $('turn-indicator-pill').dataset.won = iWon ? '1' : '0';
+
     if (gameState.phase !== 'GAMEOVER') {
       gameState.phase = 'GAMEOVER';
-      const iWon = data.winner === gameState.onlineRole;
       if (iWon) {
         gameState.stats.wins++;
         playCueSound('WIN');
-        $('status-msg').textContent = `🎉 あなたの勝利です！（${data.winReason}）`;
-        updateLatestBanner('sys', '🎉 通信対戦 決着！', `おめでとうございます！あなたの勝利です！（${data.winReason}）`, false);
-        addLog(`🎉 勝利！${data.winReason}`, 'sys');
+        $('status-msg').textContent = `🏆 【勝者：${myRoleText}】あなたの勝利です！（${data.winReason}）`;
+        updateLatestBanner('sys', `🏆 通信対戦 決着！【勝者：${winnerLabel}】`, `おめでとうございます！${myRoleText}の勝利です！（${data.winReason}）下の3Dビューに相手の正解配置を公開しました`, false);
+        addLog(`🏆 【勝者：${winnerLabel}】あなたの勝利！${data.winReason}`, 'sys');
       } else {
         gameState.stats.losses++;
         playCueSound('LOSE');
-        $('status-msg').textContent = `💀 敗北...（${data.winReason}）`;
-        updateLatestBanner('sys', '💀 通信対戦 決着！', `残念、敗北となりました...（${data.winReason}）`, false);
-        addLog(`💀 敗北...（${data.winReason}）`, 'sys');
+        $('status-msg').textContent = `💀 【勝者：${oppRoleText}】あなたの敗北となりました...（${data.winReason}）`;
+        updateLatestBanner('sys', `💀 通信対戦 決着！【勝者：${winnerLabel}】`, `残念、${oppRoleText}の勝利となりました...（${data.winReason}）下の3Dビューに相手の正解配置を公開しました`, false);
+        addLog(`💀 【勝者：${winnerLabel}】あなたの敗北...（${data.winReason}）`, 'sys');
       }
-      if (gameState.pcBlocks.length) revealPcBoard('🔓 相手の実際の配置（答え合わせ）');
+    }
+    // 勝った側・負けた側の両方で、相手のブロックデータが揃い次第必ず3Dビューに正解配置を表示
+    if (gameState.pcBlocks.length && !gameState.pcRevealed) {
+      revealPcBoard(`🔓 ${oppRoleText}の実際の配置（${getOppColorNames()}の正解）`);
     }
   } else if (!myReady || !oppReady) {
     gameState.phase = 'SETUP';
@@ -2035,19 +2096,23 @@ function handleOnlineRoomUpdate(data) {
       $('status-msg').textContent = '【通信対戦・準備】ブロックを配置して「この配置で準備完了！」を押してください';
     }
   } else if (data.waitingConfirmBy) {
+    const myRoleText = isHost ? 'あなた（ホスト）' : 'あなた（ゲスト）';
+    const oppRoleText = isHost ? '相手（ゲスト）' : '相手（ホスト）';
     if (data.waitingConfirmBy === gameState.onlineRole) {
       gameState.phase = 'WAITING_CONFIRM';
-      $('status-msg').textContent = '【確認待ち】結果を確認したら「OK（次へ進む）」を押してください';
+      $('status-msg').textContent = `【${myRoleText}が確認中】結果を確認したら「OK（次へ進む）」を押してください`;
     } else {
       gameState.phase = 'PC_TURN';
-      $('status-msg').textContent = '【相手が確認中】相手が結果を確認してターンを送るのを待っています...';
+      $('status-msg').textContent = `【${oppRoleText}が回答結果を確認中】相手が「OK」を押すのを待っています...`;
     }
   } else {
     const isMyTurn = data.turn === gameState.onlineRole;
+    const myRoleText = isHost ? 'あなた（ホスト）' : 'あなた（ゲスト）';
+    const oppRoleText = isHost ? '相手（ゲスト）' : '相手（ホスト）';
     gameState.phase = isMyTurn ? 'PLAYER_TURN' : 'PC_TURN';
     $('status-msg').textContent = isMyTurn
-      ? '【あなたのターン】質問フィールドを押すか回答宣言してください！'
-      : '【相手のターン】相手が質問または推理を考えています...';
+      ? `【${myRoleText}のターン】左の質問フィールドを押すか、右で回答宣言してください！`
+      : `【${oppRoleText}のターン】相手が質問または推理を考えています...`;
   }
 
   updateUI();
