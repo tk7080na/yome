@@ -230,6 +230,11 @@
   .room-input { background: #0f172a; border: 2px solid #38bdf8; color: #fff; padding: 7px 12px; border-radius: 7px; font-size: 1rem; font-weight: 900; width: 135px; text-align: center; letter-spacing: 2px; text-transform: uppercase; user-select: text; }
   .room-code-badge { background: #0f172a; border: 2px dashed #34d399; color: #6ee7b7; font-size: 1.15rem; font-weight: 900; padding: 4px 13px; border-radius: 8px; letter-spacing: 2px; user-select: all; }
   .online-status-pill { font-size: 0.8rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; background: rgba(15,23,42,0.85); border: 1px solid #34d399; color: #a7f3d0; }
+  .voice-chat-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 7px; border-top: 1px dashed rgba(52,211,153,0.35); }
+  .btn-vc-call { background: linear-gradient(135deg, #0ea5e9, #0284c7); border: 1.5px solid #bae6fd; color: #fff; font-weight: 800; font-size: 0.8rem; padding: 5px 12px; }
+  .btn-vc-active { background: linear-gradient(135deg, #16a34a, #15803d); border: 1.5px solid #bbf7d0; color: #fff; font-weight: 800; font-size: 0.8rem; padding: 5px 12px; box-shadow: 0 0 10px rgba(34,197,94,0.45); }
+  .btn-vc-muted { background: #7f1d1d; border: 1.5px solid #fca5a5; color: #fecaca; font-weight: 800; font-size: 0.8rem; padding: 5px 12px; }
+  .vc-status-text { font-size: 0.78rem; font-weight: 700; color: #bae6fd; }
 </style>
 </head>
 <body>
@@ -272,6 +277,15 @@
       </div>
       <button type="button" id="btn-leave-room" class="danger" style="padding:4px 10px; font-size:0.78rem;">退出する</button>
     </div>
+    <div class="voice-chat-bar" id="voice-chat-bar" style="display:none;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btn-vc-toggle" class="btn-vc-call">🎙️ ボイスチャット開始</button>
+        <button type="button" id="btn-vc-mute" class="btn-vc-muted" style="display:none;">🔇 マイクミュート</button>
+        <button type="button" id="btn-vc-hangup" class="danger" style="display:none; padding:5px 10px; font-size:0.78rem;">📴 通話終了</button>
+      </div>
+      <span class="vc-status-text" id="vc-status-text">🎙️ 通話待機中（「ボイスチャット開始」でマイク接続）</span>
+      <audio id="vc-remote-audio" autoplay playsinline style="display:none;"></audio>
+    </div>
   </div>
 
   <div class="status-banner">
@@ -310,11 +324,10 @@
       <div class="board-3d-viewer my-theme">
         <div class="board-3d-header">
           <span class="board-3d-title">🧊 あなたの配置3Dビュー（ドラッグ／マスクリックで移動）</span>
-      <div class="question-field-zone" id="question-field-zone">
-        <div class="zone-header">
-          <span class="zone-badge-question">質問専用盤面</span>
-          <span class="zone-sub-question" id="question-zone-sub">マス(1〜9)か側面(A〜L)をクリック</span>
-        </div>
+          <div class="board-3d-rotate-btns">
+            <button type="button" class="btn-view-rot" onclick="rotate3DView('my', -1)">↺ 視点左</button>
+            <button type="button" class="btn-view-rot" onclick="rotate3DView('my', 1)">↻ 視点右</button>
+          </div>
         </div>
         <div class="board-3d-color-bar" id="my-3d-color-bar"></div>
         <div class="board-3d-canvas" id="my-3d-board"></div>
@@ -366,10 +379,10 @@
         <span style="font-size:0.74rem; color:#7dd3fc;">聞いた答えを盤面に自動反映</span>
       </div>
 
-      <div class="question-field-zone">
+      <div class="question-field-zone" id="question-field-zone">
         <div class="zone-header">
           <span class="zone-badge-question">質問専用盤面</span>
-          <span class="zone-sub-question">マス(1〜9)か側面(A〜L)をクリック</span>
+          <span class="zone-sub-question" id="question-zone-sub">マス(1〜9)か側面(A〜L)をクリック</span>
         </div>
         <div class="grid-arena" id="question-grid"></div>
         <div class="hint-text" style="color:#7dd3fc; margin-top:5px;">
@@ -530,8 +543,8 @@ function playCueSound(type) {
 }
 
 const gameState = {
-  mode: 'SOLO', // 'SOLO' | 'ONLINE'
-  onlineRole: null, // 'HOST' (赤黒黄) | 'GUEST' (青白緑)
+  mode: 'SOLO',
+  onlineRole: null,
   roomId: null,
   onlineReadyMe: false,
   onlineReadyOpp: false,
@@ -546,8 +559,8 @@ const gameState = {
   stats: { wins: 0, losses: 0, totalMiss: 0 },
   previousFailedGuess: null,
   allPlayerPatterns: [], allPcPatterns: [],
-  pcCandidates: [],         // PCから見たプレイヤー配置の残り候補
-  playerPerspectivePcCands: [], // プレイヤーから見たPC配置の残り候補（AIが自分の秘匿度を測るため追跡）
+  pcCandidates: [],
+  playerPerspectivePcCands: [],
   pcAskedQuestions: new Set(),
   topClues: {}, sideClues: {}, pcAnswerHistory: []
 };
@@ -595,12 +608,7 @@ function buildGrid(blocks) {
   return { grid, outOfBounds, overlap };
 }
 
-/* =========================================================================
-   AI高速探索用：盤面パターンの事前コンパイル（数値インデックス化）
-   これにより全パターン数万通りでも数ミリ秒で情報エントロピーを全探索可能
-   ========================================================================= */
 function compilePatternForAI(blocks) {
-  // 27マスを 0=空, 1=block0, 2=block1, 3=block2 のUint8Arrayに格納
   const cells = new Uint8Array(27);
   blocks.forEach((b, idx) => {
     const code = idx + 1;
@@ -609,7 +617,6 @@ function compilePatternForAI(blocks) {
       cells[gy * 9 + gx * 3 + gz] = code;
     }
   });
-  // 9つの上面質問(0..8)と12の側面質問(9..20)の全回答を整数コードとして事前計算
   const answers = new Int32Array(21);
   for (let i = 0; i < 9; i++) {
     const x = i % 3, y = Math.floor(i / 3), base = y * 9 + x * 3;
@@ -620,7 +627,7 @@ function compilePatternForAI(blocks) {
         break;
       }
     }
-    answers[i] = code; // 0=なし, 11..33=(段数*10+色)
+    answers[i] = code;
   }
   SIDE_LETTERS.forEach((ch, sIdx) => {
     const coords = SIDE_RAYS[ch];
@@ -633,7 +640,7 @@ function compilePatternForAI(blocks) {
       }
       code = code * 10 + seen;
     }
-    answers[9 + sIdx] = code; // 3桁整数 (例: 102 = 1段目色1, 2段目なし, 3段目色2)
+    answers[9 + sIdx] = code;
   });
   return { blocks, cells, answers };
 }
@@ -746,9 +753,6 @@ function isExactMatch(bA, bB) {
   return true;
 }
 
-/* =========================================================================
-   強化版：鉄壁配置スコアリング（死角・重なり・3段構造・中央遮蔽を評価）
-   ========================================================================= */
 function scoreBoardComplexity(compiledPattern) {
   const cells = compiledPattern.cells;
   let score = 0;
@@ -757,16 +761,13 @@ function scoreBoardComplexity(compiledPattern) {
     for (let x = 0; x < 3; x++) {
       const base = y * 9 + x * 3;
       const c0 = cells[base], c1 = cells[base + 1], c2 = cells[base + 2];
-      // 上から見たときに下に隠れるマスが多いほど高評価
       if (c2 !== 0) { score += 6; has3rdTier = true; }
-      if (c0 !== 0 && c1 !== 0 && c0 !== c1) score += 5; // 1段目と2段目で色が違う（上面質問で1段目が隠れる）
-      if (c1 !== 0 && c2 !== 0 && c1 !== c2) score += 5; // 2段目と3段目で色が違う
-      // 中央列（x=1 または y=1）にブロックが集中していると、4方向からの側面質問で奥のブロックを隠せる
+      if (c0 !== 0 && c1 !== 0 && c0 !== c1) score += 5;
+      if (c1 !== 0 && c2 !== 0 && c1 !== c2) score += 5;
       if ((x === 1 || y === 1) && (c0 !== 0 || c1 !== 0)) score += 2;
       if (x === 1 && y === 1 && c0 !== 0) score += 3;
     }
   }
-  // 同じ側面質問で同じ色が連続して見えると情報が少なくなるため加点
   for (let s = 9; s < 21; s++) {
     const code = compiledPattern.answers[s];
     const d1 = Math.floor(code / 100), d2 = Math.floor((code % 100) / 10), d3 = code % 10;
@@ -777,7 +778,6 @@ function scoreBoardComplexity(compiledPattern) {
   return score;
 }
 
-/* 3Dドラッグ（PC・スマホ共通スムース操作） & マスクリック */
 const drag3DState = { active: false, pointerId: null, target: null, blockIdx: 0, sx: 0, sy: 0, bx: 0, by: 0, cachedScale: 1 };
 const getPointerXY = ev => { const p = ev.touches?.[0] || ev.changedTouches?.[0] || ev; return [p.clientX || 0, p.clientY || 0]; };
 
@@ -801,7 +801,6 @@ function startDrag3DBlock(ev, target, blockIdx) {
     cachedScale: sc
   });
 
-  // キャンバス要素でポインターをキャプチャし、SVG再描画後も指の動きを完全追跡する
   const boardEl = $(ctx.boardId);
   if (boardEl && ev.pointerId !== undefined && boardEl.setPointerCapture) {
     try { boardEl.setPointerCapture(ev.pointerId); } catch (e) {}
@@ -830,7 +829,6 @@ function handleGlobalPointerMove(ev) {
     b.x = nx;
     b.y = ny;
     autoDropBlocks(ctx.blocks, drag3DState.blockIdx, ctx.hiddenSet);
-    // ドラッグ中は画面全体(updateUI)ではなく対象の3Dボードのみ軽量更新
     render3DBoard(drag3DState.target);
   }
   if (ev.cancelable) ev.preventDefault();
@@ -846,14 +844,12 @@ function endDrag3DBlock(ev) {
   }
   drag3DState.active = false;
   drag3DState.pointerId = null;
-  // 指を離したタイミングでボタン状態やバリデーション表示を確定更新
   updateUI();
 }
 
 window.addEventListener('pointermove', handleGlobalPointerMove, { passive: false });
 window.addEventListener('pointerup', endDrag3DBlock);
 window.addEventListener('pointercancel', endDrag3DBlock);
-// フォールバック（古いブラウザ用）
 window.addEventListener('mousemove', handleGlobalPointerMove);
 window.addEventListener('mouseup', endDrag3DBlock);
 window.addEventListener('touchmove', handleGlobalPointerMove, { passive: false });
@@ -1199,7 +1195,6 @@ function updateUI() {
   $('my-board-header-title').textContent = `🛡️ あなたの秘密の配置（${getMyColorNames()}）`;
   $('opp-bullet-title-text').textContent = `📋 ${isOnline ? '相手' : 'PC'}の回答履歴（判明したヒント一覧）`;
 
-  // 手番・勝敗インジケーターと質問フィールドの強調更新
   const turnPill = $('turn-indicator-pill');
   const qZone = $('question-field-zone');
   const qSub = $('question-zone-sub');
@@ -1281,6 +1276,7 @@ function updateUI() {
   $('stat-losses').textContent = gameState.stats.losses;
   $('stat-total-miss').textContent = gameState.stats.totalMiss;
 }
+
 function revealPcBoard(title = '🔓 相手の実際の配置（答え合わせ）') {
   if (!Array.isArray(gameState.pcBlocks) || gameState.pcBlocks.length === 0) return;
   gameState.pcRevealed = true;
@@ -1306,7 +1302,6 @@ function handlePlayerQuestion(type, target) {
     const qIdx = target - 1;
     const pcAns = getTopAnswer(gameState.pcBlocks, target);
     gameState.topClues[target] = pcAns;
-    // プレイヤー側の候補推移もAIが追跡（情報漏洩計算用）
     const actualCode = gameState.pcCompiled.answers[qIdx];
     gameState.playerPerspectivePcCands = gameState.playerPerspectivePcCands.filter(c => c.answers[qIdx] === actualCode);
 
@@ -1319,7 +1314,6 @@ function handlePlayerQuestion(type, target) {
     const pcAns = getSideAnswer(gameState.pcBlocks, target), yourAns = getSideAnswer(gameState.myBlocks, target);
     gameState.sideClues[target] = pcAns;
     recordPcAnswerBullet(`SIDE_${target}`, `側面「${target}」`, pcAns);
-    // 高速インデックスフィルタリング
     const yourCode = gameState.myCompiled.answers[sIdx];
     const pcCode = gameState.pcCompiled.answers[sIdx];
     gameState.pcCandidates = gameState.pcCandidates.filter(c => c.answers[sIdx] === yourCode);
@@ -1334,28 +1328,21 @@ function handlePlayerQuestion(type, target) {
   updateUI();
 }
 
-/* =========================================================================
-   強化版：PC思考ルーチン（全候補完全探索・情報秘匿・終盤勝負判定）
-   ========================================================================= */
 function runPcTurn() {
   if (gameState.phase !== 'PC_TURN') return;
   const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
   const cands = gameState.pcCandidates.length ? gameState.pcCandidates : gameState.allPlayerPatterns;
   const playerRemaining = gameState.playerPerspectivePcCands.length;
 
-  // 1. 回答宣言の判断
-  // 確定(1通り)なら即宣言。さらに上位AIは「プレイヤー側の残り候補が少なく、次ターンに当てられそう」な場合、勝負宣言に出る
   let effectiveThreshold = cfg.declareThreshold;
   if (gameState.aiLevel >= 4 && playerRemaining <= 3 && cands.length <= 4) {
-    effectiveThreshold = Math.max(effectiveThreshold, 4); // 相手が王手状態ならリスクを取って先制宣言
+    effectiveThreshold = Math.max(effectiveThreshold, 4);
   }
-  // 誤答1回済みの場合は慎重に（Lv.5の切羽詰まった状況以外は確定するまで待つ）
   if (gameState.pcMiss >= 1 && playerRemaining > 2) {
     effectiveThreshold = 1;
   }
 
   if (cands.length <= effectiveThreshold && Math.random() < cfg.declareChance) {
-    // 複数候補がある場合、最も「それらしい（他の候補と特徴が被る＝重心に近い）」配置を選ぶ
     let pickObj = cands[0];
     if (cands.length > 1) {
       let bestSim = -1;
@@ -1402,7 +1389,6 @@ function runPcTurn() {
     return;
   }
 
-  // 2. 質問の選択（未質問リスト作成）
   const allQ = [];
   for (let i = 1; i <= 9; i++) if (!gameState.pcAskedQuestions.has(`TOP_${i}`)) allQ.push({ type: 'TOP', target: i, key: `TOP_${i}`, qIdx: i - 1 });
   for (let s = 0; s < SIDE_LETTERS.length; s++) {
@@ -1419,7 +1405,6 @@ function runPcTurn() {
 
   for (const q of allQ) {
     const qIdx = q.qIdx;
-    // (A) PCが得られる情報量（シャノンエントロピー＆最悪バケットサイズ）
     const counts = new Map();
     for (let i = 0; i < n; i++) {
       const a = sample[i].answers[qIdx];
@@ -1432,12 +1417,9 @@ function runPcTurn() {
       if (cnt > worstBucket) worstBucket = cnt;
     }
 
-    // (B) 情報秘匿ペナルティ：側面質問の場合、PC自身の答えもプレイヤーに公開されるため
-    //     「プレイヤーの残り候補がどれだけ減ってしまうか」を厳密に計算してペナルティ化！
     let leakPenalty = 0;
     if (q.type === 'SIDE' && cfg.leakWeight > 0) {
       if (gameState.sideClues[q.target]) {
-        // すでにプレイヤーがその側面を質問済みなら、PC側の追加情報漏洩はゼロ！むしろ大チャンス
         leakPenalty = -0.35;
       } else if (pTotal > 1) {
         const myActualAns = gameState.pcCompiled.answers[qIdx];
@@ -1445,17 +1427,13 @@ function runPcTurn() {
         for (let i = 0; i < pCands.length; i++) {
           if (pCands[i].answers[qIdx] === myActualAns) pMatchCount++;
         }
-        // プレイヤーが得られる情報ビット数: log2(pTotal / pMatchCount)
         const leakedBits = Math.log2(pTotal / Math.max(1, pMatchCount));
         leakPenalty = leakedBits * cfg.leakWeight;
       }
     }
 
-    // (C) ミニマックス評価（最悪ケースでも候補がしっかり減る質問を優遇）
     const minimaxBonus = gameState.aiLevel >= 4 ? (1.0 - worstBucket / n) * 0.9 : 0;
-    // (D) 1手で完全特定できる質問があれば最優先ボーナス
     const solveBonus = (worstBucket === 1 && n > 1 && gameState.aiLevel >= 3) ? 3.0 : 0;
-
     const noise = gameState.aiLevel >= 5 ? (Math.random() * 0.02) : (Math.random() * (0.45 / gameState.aiLevel));
     const sc = entropy * cfg.entropyWeight + minimaxBonus + solveBonus - leakPenalty + noise;
 
@@ -1525,7 +1503,6 @@ function bindEvents() {
     let pcPool = gameState.allPcPatterns;
     if (cfg.hardSetup) {
       const sorted = [...pcPool].sort((a, b) => scoreBoardComplexity(b) - scoreBoardComplexity(a));
-      // Lv.5は上位10%の超難解死角配置、Lv.4は上位20%から選択
       const ratio = gameState.aiLevel >= 5 ? 0.10 : 0.20;
       pcPool = sorted.slice(0, Math.max(15, Math.floor(sorted.length * ratio)));
     }
@@ -1577,17 +1554,6 @@ function bindEvents() {
       return;
     }
     const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
-    $('latest-confirm-area').style.display = 'none';
-    gameState.phase = 'PC_TURN';
-    $('status-msg').textContent = `【PCのターン・vs ${cfg.name}】PCが思考中...`;
-    updateUI();
-    setTimeout(runPcTurn, 420);
-  };
-
-  $('btn-declare').onclick = () => {
-    if (gameState.phase !== 'PLAYER_TURN' || !validatePlacement(gameState.guessBlocks, gameState.guessHiddenBlocks).valid) return;
-    if (gameState.previousFailedGuess && isExactMatch(gameState.guessBlocks, gameState.previousFailedGuess)) return;
-    const cfg = AI_LEVEL_CONFIG[gameState.aiLevel] || AI_LEVEL_CONFIG[3];
 
     if (isExactMatch(gameState.guessBlocks, gameState.pcBlocks)) {
       gameState.phase = 'GAMEOVER';
@@ -1636,6 +1602,9 @@ function bindEvents() {
   $('btn-copy-room').onclick = copyOnlineRoomCode;
   $('btn-copy-invite-url').onclick = copyOnlineInviteUrl;
   $('btn-leave-room').onclick = leaveOnlineRoom;
+  $('btn-vc-toggle').onclick = startVoiceChat;
+  $('btn-vc-mute').onclick = toggleVoiceMute;
+  $('btn-vc-hangup').onclick = () => stopVoiceChat(true);
 }
 
 function resetBoardsForRole() {
@@ -1866,92 +1835,6 @@ async function joinOnlineRoom() {
   }
 }
 
-function serializeBlocksForNet(blocks) {
-  return JSON.stringify(blocks.map(b => ({ id: b.id, name: b.name, shapeKey: b.shapeKey, colorClass: b.colorClass, label: b.label, voxels: b.voxels, x: b.x, y: b.y, z: b.z })));
-}
-function deserializeBlocksFromNet(jsonStr) {
-  try {
-    const arr = JSON.parse(jsonStr);
-    return Array.isArray(arr) ? arr : [];
-  } catch (e) { return []; }
-}
-
-async function getRoomDocRef(code) {
-  const { doc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
-  return doc(onlineDb, 'artifacts', onlineAppId, 'public', 'data', 'yomen_rooms', code);
-}
-
-async function createOnlineRoom() {
-  $('online-conn-status').textContent = '接続中...';
-  const ok = await ensureOnlineBackend();
-  if (!ok) {
-    $('online-conn-status').textContent = '⚠️ 通信サーバーに接続できません（オンライン環境でお試しください）';
-    return;
-  }
-  const { setDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
-
-  const ref = await getRoomDocRef(code);
-  const initialRoom = {
-    roomId: code,
-    matchSeq: 1,
-    hostUid: onlineAuth.currentUser.uid,
-    guestUid: null,
-    hostReady: false,
-    guestReady: false,
-    hostBlocksJson: '',
-    guestBlocksJson: '',
-    turn: 'HOST',
-    waitingConfirmBy: null,
-    hostMiss: 0,
-    guestMiss: 0,
-    winner: null,
-    winReason: '',
-    eventId: 1,
-    lastEventJson: JSON.stringify({ id: 1, type: 'CREATED', by: 'HOST' })
-  };
-  await setDoc(ref, initialRoom);
-  attachToRoom(code, 'HOST');
-}
-
-async function joinOnlineRoom() {
-  const code = ($('input-room-code').value || '').trim().toUpperCase();
-  if (code.length < 4) {
-    $('online-conn-status').textContent = '⚠️ 4桁のルームIDを入力してください';
-    return;
-  }
-  $('online-conn-status').textContent = 'ルーム検索中...';
-  const ok = await ensureOnlineBackend();
-  if (!ok) {
-    $('online-conn-status').textContent = '⚠️ 通信サーバーに接続できません';
-    return;
-  }
-  const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
-  const ref = await getRoomDocRef(code);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    $('online-conn-status').textContent = `⚠️ ルーム「${code}」が見つかりません`;
-    return;
-  }
-  const data = snap.data();
-  const uid = onlineAuth.currentUser.uid;
-  let role = 'GUEST';
-  if (data.hostUid === uid) role = 'HOST';
-  else if (!data.guestUid || data.guestUid === uid) {
-    await updateDoc(ref, {
-      guestUid: uid,
-      eventId: (data.eventId || 1) + 1,
-      lastEventJson: JSON.stringify({ id: (data.eventId || 1) + 1, type: 'JOINED', by: 'GUEST' })
-    });
-  } else {
-    $('online-conn-status').textContent = '⚠️ このルームはすでに満員です';
-    return;
-  }
-  attachToRoom(code, role);
-}
-
 async function attachToRoom(code, role) {
   if (onlineUnsubscribe) { onlineUnsubscribe(); onlineUnsubscribe = null; }
   gameState.roomId = code;
@@ -1960,6 +1843,8 @@ async function attachToRoom(code, role) {
   resetBoardsForRole();
 
   $('active-room-bar').style.display = 'flex';
+  $('voice-chat-bar').style.display = 'flex';
+  resetVoiceChatUI();
   $('display-room-code').textContent = code;
   $('online-role-label').textContent = role === 'HOST'
     ? 'あなたは【ホスト：赤・黒・黄】担当'
@@ -1973,6 +1858,7 @@ async function attachToRoom(code, role) {
   onlineUnsubscribe = onSnapshot(ref, snap => {
     if (!snap.exists()) return;
     handleOnlineRoomUpdate(snap.data());
+    handleVoiceSignalingSnapshot(snap.data());
   }, err => {
     console.error('Snapshot error:', err);
     $('online-conn-status').textContent = '⚠️ 通信エラーが発生しました';
@@ -1997,7 +1883,6 @@ function handleOnlineRoomUpdate(data) {
   if (data.hostBlocksJson && !isHost) gameState.pcBlocks = deserializeBlocksFromNet(data.hostBlocksJson);
   if (data.guestBlocksJson && isHost) gameState.pcBlocks = deserializeBlocksFromNet(data.guestBlocksJson);
 
-  // 新しいイベントの処理
   if (data.eventId && data.eventId !== gameState.lastProcessedEventId && data.lastEventJson) {
     gameState.lastProcessedEventId = data.eventId;
     let ev = null;
@@ -2029,7 +1914,6 @@ function handleOnlineRoomUpdate(data) {
             playCueSound('PC');
           }
         } else {
-          // 側面質問はお互いの答えが公開される
           const oppAns = isHost ? ev.guestAns : ev.hostAns;
           const myAns = isHost ? ev.hostAns : ev.guestAns;
           gameState.sideClues[ev.target] = oppAns;
@@ -2058,7 +1942,6 @@ function handleOnlineRoomUpdate(data) {
     }
   }
 
-  // フェーズ同期
   if (data.winner) {
     const iWon = data.winner === gameState.onlineRole;
     const winnerLabel = data.winner === 'HOST' ? 'ホスト（赤・黒・黄）' : 'ゲスト（青・白・緑）';
@@ -2082,7 +1965,6 @@ function handleOnlineRoomUpdate(data) {
         addLog(`💀 【勝者：${winnerLabel}】あなたの敗北...（${data.winReason}）`, 'sys');
       }
     }
-    // 勝った側・負けた側の両方で、相手のブロックデータが揃い次第必ず3Dビューに正解配置を表示
     if (gameState.pcBlocks.length && !gameState.pcRevealed) {
       revealPcBoard(`🔓 ${oppRoleText}の実際の配置（${getOppColorNames()}の正解）`);
     }
@@ -2273,12 +2155,281 @@ function copyOnlineInviteUrl() {
 }
 
 function leaveOnlineRoom(silent = false) {
+  stopVoiceChat(false);
   if (onlineUnsubscribe) { onlineUnsubscribe(); onlineUnsubscribe = null; }
   gameState.roomId = null;
   gameState.onlineRole = null;
   $('active-room-bar').style.display = 'none';
+  $('voice-chat-bar').style.display = 'none';
   $('online-conn-status').textContent = '未接続（ルームを作成またはID入力で参加）';
   if (!silent) initGame();
+}
+
+/* =========================================================================
+   2人通信対戦専用 リアルタイム・ボイスチャット (WebRTC + Firestore Signaling)
+   ========================================================================= */
+const vcState = {
+  pc: null,
+  localStream: null,
+  isMuted: false,
+  connected: false,
+  lastOfferSeq: 0,
+  lastAnswerSeq: 0,
+  processedCandidates: new Set()
+};
+
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
+};
+
+function resetVoiceChatUI() {
+  $('btn-vc-toggle').style.display = 'inline-block';
+  $('btn-vc-toggle').className = 'btn-vc-call';
+  $('btn-vc-toggle').textContent = '🎙️ ボイスチャット開始';
+  $('btn-vc-mute').style.display = 'none';
+  $('btn-vc-hangup').style.display = 'none';
+  $('vc-status-text').textContent = '🎙️ 通話待機中（「ボイスチャット開始」でマイク接続）';
+}
+
+async function setupPeerConnection(isInitiator) {
+  if (vcState.pc) {
+    try { vcState.pc.close(); } catch (e) {}
+  }
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  vcState.pc = pc;
+  vcState.processedCandidates.clear();
+
+  if (!vcState.localStream) {
+    vcState.localStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+  }
+  vcState.localStream.getTracks().forEach(track => {
+    track.enabled = !vcState.isMuted;
+    pc.addTrack(track, vcState.localStream);
+  });
+
+  pc.ontrack = ev => {
+    const remoteAudio = $('vc-remote-audio');
+    if (remoteAudio && ev.streams && ev.streams[0]) {
+      remoteAudio.srcObject = ev.streams[0];
+      remoteAudio.play().catch(() => {});
+    }
+  };
+
+  pc.onicecandidate = async ev => {
+    if (!ev.candidate || !gameState.roomId) return;
+    try {
+      const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+      const ref = await getRoomDocRef(gameState.roomId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) return;
+      const data = snap.data();
+      const field = gameState.onlineRole === 'HOST' ? 'vcHostCandidates' : 'vcGuestCandidates';
+      const list = Array.isArray(data[field]) ? [...data[field]] : [];
+      list.push(JSON.stringify(ev.candidate));
+      await updateDoc(ref, { [field]: list });
+    } catch (e) {}
+  };
+
+  pc.onconnectionstatechange = () => {
+    const st = pc.connectionState;
+    if (st === 'connected') {
+      vcState.connected = true;
+      $('vc-status-text').textContent = vcState.isMuted ? '🔇 通話中（自分のマイクはミュート）' : '🟢 通話接続中（リアルタイム音声ON）';
+      $('btn-vc-toggle').style.display = 'none';
+      $('btn-vc-mute').style.display = 'inline-block';
+      $('btn-vc-hangup').style.display = 'inline-block';
+      addLog('🎙️ ボイスチャットが接続されました！', 'sys');
+    } else if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+      vcState.connected = false;
+      $('vc-status-text').textContent = '📴 通話が切断されました';
+    }
+  };
+
+  return pc;
+}
+
+async function startVoiceChat() {
+  if (!gameState.roomId) return;
+  try {
+    $('vc-status-text').textContent = '⏳ マイク許可を取得して接続準備中...';
+    const isHost = gameState.onlineRole === 'HOST';
+    const pc = await setupPeerConnection(isHost);
+
+    const { getDoc, updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+    const ref = await getRoomDocRef(gameState.roomId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const data = snap.data();
+
+    $('btn-vc-toggle').style.display = 'none';
+    $('btn-vc-mute').style.display = 'inline-block';
+    $('btn-vc-hangup').style.display = 'inline-block';
+    vcState.isMuted = false;
+    $('btn-vc-mute').className = 'btn-vc-active';
+    $('btn-vc-mute').textContent = '🎙️ マイクON中（押してミュート）';
+
+    if (isHost) {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const nextSeq = (data.vcOfferSeq || 0) + 1;
+      vcState.lastOfferSeq = nextSeq;
+      await updateDoc(ref, {
+        vcOfferSeq: nextSeq,
+        vcOfferJson: JSON.stringify(offer),
+        vcHostCandidates: [],
+        vcGuestCandidates: [],
+        vcHangupBy: null
+      });
+      $('vc-status-text').textContent = '📡 相手が「ボイスチャット開始」を押すのを待っています...';
+    } else {
+      if (data.vcOfferJson) {
+        const offer = JSON.parse(data.vcOfferJson);
+        await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        const nextAnsSeq = (data.vcAnswerSeq || 0) + 1;
+        vcState.lastAnswerSeq = nextAnsSeq;
+        await updateDoc(ref, {
+          vcAnswerSeq: nextAnsSeq,
+          vcAnswerJson: JSON.stringify(answer),
+          vcHangupBy: null
+        });
+        $('vc-status-text').textContent = '🔗 相手と音声回線を接続中...';
+      } else {
+        // ゲストが先に押した場合は発信側としてOfferを作成
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        const nextSeq = (data.vcOfferSeq || 0) + 1;
+        vcState.lastOfferSeq = nextSeq;
+        await updateDoc(ref, {
+          vcOfferSeq: nextSeq,
+          vcOfferBy: 'GUEST',
+          vcOfferJson: JSON.stringify(offer),
+          vcHostCandidates: [],
+          vcGuestCandidates: [],
+          vcHangupBy: null
+        });
+        $('vc-status-text').textContent = '📡 相手が「ボイスチャット開始」を押すのを待っています...';
+      }
+    }
+  } catch (err) {
+    console.error('Voice chat error:', err);
+    $('vc-status-text').textContent = '⚠️ マイクの使用が許可されませんでした（ブラウザのマイク設定を確認してください）';
+    resetVoiceChatUI();
+  }
+}
+
+async function handleVoiceSignalingSnapshot(data) {
+  if (!gameState.roomId) return;
+  const isHost = gameState.onlineRole === 'HOST';
+
+  if (data.vcHangupBy && data.vcHangupBy !== gameState.onlineRole && vcState.pc) {
+    stopVoiceChat(false);
+    $('vc-status-text').textContent = '📴 相手がボイスチャットを終了しました';
+    return;
+  }
+
+  // 相手からの着信通知
+  if (!vcState.pc && data.vcOfferSeq && data.vcOfferSeq !== vcState.lastOfferSeq) {
+    const offerBy = data.vcOfferBy || 'HOST';
+    if (offerBy !== gameState.onlineRole) {
+      $('vc-status-text').textContent = '📞 相手が通話待機中です！「ボイスチャット開始」を押すと繋がります';
+    }
+  }
+
+  if (!vcState.pc) return;
+
+  try {
+    // Offer受信（相手が発信した場合）
+    if (data.vcOfferSeq && data.vcOfferSeq !== vcState.lastOfferSeq && data.vcOfferJson) {
+      const offerBy = data.vcOfferBy || 'HOST';
+      if (offerBy !== gameState.onlineRole && vcState.pc.signalingState === 'stable') {
+        vcState.lastOfferSeq = data.vcOfferSeq;
+        const offer = JSON.parse(data.vcOfferJson);
+        await vcState.pc.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await vcState.pc.createAnswer();
+        await vcState.pc.setLocalDescription(answer);
+        const { updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+        const ref = await getRoomDocRef(gameState.roomId);
+        const nextAnsSeq = (data.vcAnswerSeq || 0) + 1;
+        vcState.lastAnswerSeq = nextAnsSeq;
+        await updateDoc(ref, {
+          vcAnswerSeq: nextAnsSeq,
+          vcAnswerJson: JSON.stringify(answer)
+        });
+      }
+    }
+
+    // Answer受信（自分が発信した場合）
+    if (data.vcAnswerSeq && data.vcAnswerSeq !== vcState.lastAnswerSeq && data.vcAnswerJson) {
+      if (vcState.pc.signalingState === 'have-local-offer') {
+        vcState.lastAnswerSeq = data.vcAnswerSeq;
+        const answer = JSON.parse(data.vcAnswerJson);
+        await vcState.pc.setRemoteDescription(new RTCSessionDescription(answer));
+      }
+    }
+
+    // ICE Candidate の追加
+    const oppCandList = isHost ? data.vcGuestCandidates : data.vcHostCandidates;
+    if (Array.isArray(oppCandList) && vcState.pc.remoteDescription) {
+      for (const candStr of oppCandList) {
+        if (!vcState.processedCandidates.has(candStr)) {
+          vcState.processedCandidates.add(candStr);
+          await vcState.pc.addIceCandidate(new RTCIceCandidate(JSON.parse(candStr)));
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Signaling step warning:', e);
+  }
+}
+
+function toggleVoiceMute() {
+  if (!vcState.localStream) return;
+  vcState.isMuted = !vcState.isMuted;
+  vcState.localStream.getTracks().forEach(t => { t.enabled = !vcState.isMuted; });
+  const btn = $('btn-vc-mute');
+  if (vcState.isMuted) {
+    btn.className = 'btn-vc-muted';
+    btn.textContent = '🔇 ミュート中（押して解除）';
+    $('vc-status-text').textContent = '🔇 自分のマイクをミュートしています';
+  } else {
+    btn.className = 'btn-vc-active';
+    btn.textContent = '🎙️ マイクON中（押してミュート）';
+    $('vc-status-text').textContent = vcState.connected ? '🟢 通話接続中（リアルタイム音声ON）' : '📡 相手と接続中...';
+  }
+}
+
+async function stopVoiceChat(notifyRemote = true) {
+  if (vcState.localStream) {
+    vcState.localStream.getTracks().forEach(t => t.stop());
+    vcState.localStream = null;
+  }
+  if (vcState.pc) {
+    try { vcState.pc.close(); } catch (e) {}
+    vcState.pc = null;
+  }
+  vcState.connected = false;
+  vcState.isMuted = false;
+  resetVoiceChatUI();
+
+  if (notifyRemote && gameState.roomId) {
+    try {
+      const { updateDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+      const ref = await getRoomDocRef(gameState.roomId);
+      await updateDoc(ref, {
+        vcHangupBy: gameState.onlineRole,
+        vcOfferJson: '',
+        vcAnswerJson: ''
+      });
+    } catch (e) {}
+  }
 }
 
 function checkUrlInviteParam() {
